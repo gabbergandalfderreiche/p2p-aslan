@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Bricolage_Grotesque } from "next/font/google";
+import Script from "next/script";
 import { Analytics } from "@vercel/analytics/next";
 import { Providers } from "../providers";
 import { BRAND } from "@/lib/brand";
@@ -61,6 +62,8 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
         </LocaleProvider>
         {/* Cookieless page-view statistics; described in the privacy policy. */}
         <Analytics />
+        {/* Our own anonymous counter for all Hamstr sites, shown on hamstr.online/admin. */}
+        <Script src="https://www.hamstr.online/hs.js" strategy="afterInteractive" />
       </body>
     </html>
   );

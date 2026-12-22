@@ -42,7 +42,7 @@ function German() {
       <h2>Kurz zusammengefasst</h2>
       <ul>
         <li>Kein Benutzerkonto, keine Registrierung, keine Angabe von Name oder E-Mail nötig.</li>
-        <li>Keine Werbe-Tracker, keine persönlichen Profile. Für anonyme Besucherzahlen nutzen wir Vercel Web Analytics – ohne Cookies. Ein Cookie speichert nur deine Sprachwahl.</li>
+        <li>Keine Werbe-Tracker, keine persönlichen Profile. Besucherzahlen erfassen wir anonym mit Vercel Web Analytics und einer eigenen Zählung – ohne Cookies. Ein Cookie speichert nur deine Sprachwahl.</li>
         <li>Schriften werden von unserem eigenen Server ausgeliefert, nicht von Google.</li>
         <li>
           Transaktionen auf der Blockchain sind öffentlich und dauerhaft – das ist eine Eigenschaft der Blockchain,
@@ -66,6 +66,19 @@ function German() {
         Cookies gesetzt und keine Profile über mehrere Websites gebildet. Zur Unterscheidung von Besuchen bildet
         Vercel aus Merkmalen der Anfrage einen anonymen Wert, der nach spätestens 24 Stunden verworfen wird.
         Rechtsgrundlage ist unser berechtigtes Interesse an der Verbesserung der Website.
+      </p>
+
+      <h2>Eigene Besucherzählung</h2>
+      <p>
+        Zusätzlich zählen wir selbst, wie oft unsere Seiten genutzt werden: hamstr.online mit den Spielen,
+        bet.hamstr.online und price.hamstr.online zusammen. Gespeichert werden nur Tagessummen: aufgerufene Seite,
+        verweisende Website, Land, Gerätetyp, Dauer des Besuchs, Wechsel zwischen unseren Seiten und in den Spielen
+        Ereignisse wie gestartete Runden. Wallet-Adressen und Eingaben gehören nicht dazu. Damit ein Besuch pro Tag nur einmal
+        zählt, bildet der Server aus IP-Adresse und Browser-Angaben einen verschlüsselten Wert mit einem zufälligen
+        Zusatz. Beides wird jede Nacht gelöscht, die IP-Adresse selbst wird nicht gespeichert. In den Spielen merkt
+        sich dein Browser, an welchem Tag du zum ersten und zum letzten Mal da warst; übertragen wird nur, ob du neu
+        bist oder ungefähr wann du zurückkommst. Der Server läuft bei Cloudflare Inc., USA. Rechtsgrundlage ist unser
+        berechtigtes Interesse an der Verbesserung der Website.
       </p>
 
       <h2>Verbindung mit einer Wallet</h2>
@@ -145,7 +158,7 @@ function English() {
       <h2>In short</h2>
       <ul>
         <li>No user account, no registration, no name or e-mail required.</li>
-        <li>No ad trackers, no personal profiles. For anonymous visitor numbers we use Vercel Web Analytics – without cookies. One cookie only stores your language choice.</li>
+        <li>No ad trackers, no personal profiles. We count visitors anonymously with Vercel Web Analytics and a counter of our own – without cookies. One cookie only stores your language choice.</li>
         <li>Fonts are served from our own server, not from Google.</li>
         <li>
           Transactions on the blockchain are public and permanent – that is a property of the blockchain, not of this
@@ -167,6 +180,18 @@ function English() {
         page, country, device type, browser and operating system. No cookies are set and no cross-site profiles
         are built. To tell visits apart, Vercel derives an anonymous value from request data that is discarded
         after 24 hours at the latest. The legal basis is our legitimate interest in improving the website.
+      </p>
+
+      <h2>Our own visitor counter</h2>
+      <p>
+        We also count for ourselves how often our sites are used: hamstr.online with the games, bet.hamstr.online and
+        price.hamstr.online together. Only daily totals are stored: page visited, referring website, country, device
+        type, length of the visit, moves between our sites and, in the games, events such as rounds started. Wallet
+        addresses and anything you enter are not part of it. To count a visit only once a day, the server turns IP
+        address and browser details into a scrambled value with a random addition. Both are deleted every night, the IP
+        address itself is not stored. In the games your browser remembers the day of your first and your latest visit;
+        only whether you are new, or roughly when you came back, is sent. The server runs at Cloudflare Inc., USA. The
+        legal basis is our legitimate interest in improving the website.
       </p>
 
       <h2>Connecting a wallet</h2>
