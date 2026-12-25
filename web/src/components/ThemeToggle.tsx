@@ -10,23 +10,17 @@ export const THEME_INIT_SCRIPT = `try{var t=localStorage.getItem("${THEME_KEY}")
 
 type Theme = "light" | "dark";
 
-const DARK_QUERY = "(prefers-color-scheme: dark)";
-
+/** Dark unless the visitor picked light. */
 function currentTheme(): Theme {
-  const saved = document.documentElement.dataset.theme;
-  if (saved === "light" || saved === "dark") return saved;
-  return window.matchMedia(DARK_QUERY).matches ? "dark" : "light";
+  return document.documentElement.dataset.theme === "light" ? "light" : "dark";
 }
 
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  const media = window.matchMedia(DARK_QUERY);
-  media.addEventListener("change", listener);
   return () => {
     listeners.delete(listener);
-    media.removeEventListener("change", listener);
   };
 }
 
@@ -40,7 +34,7 @@ function setTheme(theme: Theme) {
   listeners.forEach((l) => l());
 }
 
-/** Sun/moon switch. Follows the device until the visitor picks a theme, then remembers it. */
+/** Sun/moon switch. Dark by default; remembers the choice. */
 export function ThemeToggle() {
   const { t } = useT();
   // Server render has no theme yet; null keeps the icon hidden until hydration.

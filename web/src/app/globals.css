@@ -1,59 +1,40 @@
 @import "tailwindcss";
 
-/* Placeholder palette until the brand arrives: warm sand, amber and a deep red as generic colours. */
+/* Floodlit night: plum black, gold is always you, blue is always your opponent. Dark is the default. */
 :root {
-  --bg: #fbf6ef;
-  --surface: #ffffff;
-  --surface-2: #f6ecdf;
-  --ink: #231a14;
-  --muted: #74655a;
-  --line: #eadccb;
-  --accent: #f2a516;
-  --accent-ink: #9a5b00;
-  --accent-2: #c8372d;
+  color-scheme: dark;
+  --bg: #100c17;
+  --surface: #1a1424;
+  --surface-2: #251d33;
+  --ink: #f5f0fc;
+  --muted: #ab9fbd;
+  --line: #342945;
+  --accent: #f7b731;
+  --accent-ink: #ffcb61;
+  --accent-2: #f0584a;
   --on-accent: #241406;
-  --soft: #f7c9a8;
-  --good: #1f9d5a;
-  --bad: #c8372d;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #15110e;
-    --surface: #1f1914;
-    --surface-2: #2a211a;
-    --ink: #f8ede2;
-    --muted: #b3a294;
-    --line: #3a2e25;
-    --accent: #f5b53a;
-    --accent-ink: #ffc76a;
-    --accent-2: #e0564a;
-    --on-accent: #241406;
-    --soft: #8a4b2d;
-    --good: #4ad08a;
-    --bad: #ff7a6e;
-  }
+  --rival: #62c6ff;
+  --soft: #6b4a8f;
+  --good: #45d68c;
+  --bad: #ff7a6e;
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #15110e;
-  --surface: #1f1914;
-  --surface-2: #2a211a;
-  --ink: #f8ede2;
-  --muted: #b3a294;
-  --line: #3a2e25;
-  --accent: #f5b53a;
-  --accent-ink: #ffc76a;
-  --accent-2: #e0564a;
+  --bg: #f4f1f8;
+  --surface: #ffffff;
+  --surface-2: #ebe5f3;
+  --ink: #1d1429;
+  --muted: #675a78;
+  --line: #d9d0e5;
+  --accent: #f2a516;
+  --accent-ink: #8a5200;
+  --accent-2: #c8372d;
   --on-accent: #241406;
-  --soft: #8a4b2d;
-  --good: #4ad08a;
-  --bad: #ff7a6e;
+  --rival: #0b76b8;
+  --soft: #cdb8e6;
+  --good: #14804a;
+  --bad: #c8372d;
 }
 
 @theme inline {
@@ -67,6 +48,7 @@
   --color-accent-ink: var(--accent-ink);
   --color-accent-2: var(--accent-2);
   --color-on-accent: var(--on-accent);
+  --color-rival: var(--rival);
   --color-soft: var(--soft);
   --color-good: var(--good);
   --color-bad: var(--bad);
@@ -90,9 +72,8 @@ body {
 
 .card {
   background: var(--surface);
-  border: 1.5px solid var(--line);
-  border-radius: 22px;
-  box-shadow: 0 2px 0 var(--line);
+  border: 1px solid var(--line);
+  border-radius: 14px;
 }
 
 .btn {
@@ -100,10 +81,10 @@ body {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  border-radius: 999px;
+  border-radius: 10px;
   padding: 0.75rem 1.3rem;
   font-weight: 700;
-  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  transition: transform 0.12s ease, filter 0.12s ease;
 }
 .btn:active:not(:disabled) {
   transform: translateY(2px);
@@ -115,32 +96,31 @@ body {
 .btn-primary {
   background: var(--accent);
   color: var(--on-accent);
-  box-shadow: 0 4px 0 #b57400;
 }
-.btn-primary:active {
-  box-shadow: 0 2px 0 #b57400;
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
 }
 .btn-ghost {
   background: var(--surface);
   color: var(--ink);
-  border: 1.5px solid var(--line);
-  box-shadow: 0 3px 0 var(--line);
+  border: 1px solid var(--line);
+}
+.btn-ghost:hover:not(:disabled) {
+  border-color: var(--accent);
 }
 .btn-good {
   background: var(--good);
   color: #fff;
-  box-shadow: 0 4px 0 #157244;
 }
 .btn-bad {
   background: var(--accent-2);
   color: #fff;
-  box-shadow: 0 4px 0 #8f2119;
 }
 
 .field {
   width: 100%;
-  border-radius: 14px;
-  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  border: 1px solid var(--line);
   background: var(--bg);
   padding: 0.65rem 0.85rem;
   color: var(--ink);
@@ -705,4 +685,97 @@ body {
 .legal b,
 .legal code {
   color: var(--ink);
+}
+
+/* Lobby */
+:where(a, button, input, summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.ask input {
+  outline: none;
+}
+.ask:focus-within {
+  border-color: var(--accent);
+}
+.slip-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.stadium {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  color: #f5f0fc;
+  background:
+    conic-gradient(from 152deg at 12% -12%, transparent 0 8deg, rgba(247, 183, 49, 0.2) 20deg, transparent 38deg),
+    conic-gradient(from 170deg at 88% -12%, transparent 0 8deg, rgba(98, 198, 255, 0.2) 22deg, transparent 38deg),
+    linear-gradient(180deg, #1c1329 0%, #251838 62%, #14361f 62.3%, #0e2716 100%);
+  border: 1px solid #3b2d50;
+  border-radius: 18px;
+}
+/* 1 / X / 2: the line at the bottom is the model's chance for that outcome. */
+.odd {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  transition: border-color 0.12s ease, transform 0.12s ease;
+}
+.odd::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  z-index: -1;
+  transform-origin: left;
+  transform: scaleX(var(--p, 0));
+  background: var(--accent);
+}
+.odd:hover {
+  border-color: var(--accent);
+}
+.odd:active {
+  transform: scale(0.97);
+}
+.odd[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.odd[aria-pressed="true"]::before {
+  background: var(--on-accent);
+}
+/* Duel bar: both stakes push against each other. */
+.duel {
+  display: flex;
+  height: 14px;
+  gap: 3px;
+  border-radius: 7px;
+  overflow: hidden;
+}
+.duel > span {
+  min-width: 6px;
+  transition: flex-grow 0.35s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+.offer-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--good), var(--accent) 50%, var(--bad));
+}
+.sheet {
+  animation: sheet-up 0.22s ease-out;
+}
+@keyframes sheet-up {
+  from { transform: translateY(40px); opacity: 0; }
+}
+.skeleton {
+  background: var(--surface-2);
+  border-radius: 14px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet { animation: none; }
+  .duel > span, .odd { transition: none; }
 }

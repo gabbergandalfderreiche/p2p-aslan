@@ -43,7 +43,7 @@ export default async function StartPage() {
           ))}
         </ol>
 
-        <Link href={localePath(locale, "/app")} className="btn btn-primary mt-8">
+        <Link href={localePath(locale)} className="btn btn-primary mt-8">
           {g.toApp}
         </Link>
       </main>

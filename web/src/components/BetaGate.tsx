@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { LionHead } from "./lion/LionHead";
 import { BRAND } from "@/lib/brand";
@@ -42,31 +42,47 @@ function storeAccepted() {
   listeners.forEach((l) => l());
 }
 
-/** Blocks the app until the visitor has confirmed every point of the beta notice once. */
-export function BetaGate({ children }: { children: ReactNode }) {
+const Confirm = createContext<() => boolean>(() => true);
+
+/** Returns true once the beta notice is accepted; otherwise it opens the notice and returns false. */
+export const useBetaConfirm = () => useContext(Confirm);
+
+/**
+ * Blocks the app until the visitor has confirmed every point of the beta notice once. With
+ * `onDemand` the page stays usable and the notice only comes up through `useBetaConfirm`.
+ */
+export function BetaGate({ children, onDemand = false }: { children: ReactNode; onDemand?: boolean }) {
   // null on the server: the dialog only decides after mount, so it never flashes for returning users.
   const accepted = useSyncExternalStore<boolean | null>(subscribe, readAccepted, () => null);
   const { t, path } = useT();
   const [checked, setChecked] = useState<Record<number, boolean>>({});
+  const [asked, setAsked] = useState(false);
   const firstBox = useRef<HTMLInputElement>(null);
+  const showNotice = accepted === false && (!onDemand || asked);
 
   useEffect(() => {
-    if (accepted === false) firstBox.current?.focus();
-  }, [accepted]);
+    if (showNotice) firstBox.current?.focus();
+  }, [showNotice]);
 
   const allChecked = t.beta.points.every((_, i) => checked[i]);
   const accept = storeAccepted;
 
-  const blocked = accepted !== true;
+  const blocked = onDemand ? showNotice : accepted !== true;
+
+  function confirm() {
+    if (readAccepted()) return true;
+    setAsked(true);
+    return false;
+  }
 
   return (
     <>
       <div inert={blocked} aria-hidden={blocked} className="flex min-h-full flex-1 flex-col">
-        {children}
+        <Confirm value={confirm}>{children}</Confirm>
       </div>
 
-      {accepted === false && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 p-4 backdrop-blur-sm sm:items-center">
+      {showNotice && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 backdrop-blur-sm sm:items-center">
           <div
             role="dialog"
             aria-modal="true"
@@ -107,7 +123,7 @@ export function BetaGate({ children }: { children: ReactNode }) {
               {allChecked ? t.beta.continue : t.beta.confirmAll}
             </button>
             <div className="mt-3 flex justify-between text-xs font-semibold text-muted">
-              <Link href={path()} className="underline">
+              <Link href={path()} className="underline" onClick={() => setAsked(false)}>
                 {t.beta.back}
               </Link>
               <span className="flex gap-3">

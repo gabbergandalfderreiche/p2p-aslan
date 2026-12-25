@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Bricolage_Grotesque } from "next/font/google";
+import { Barlow, Barlow_Condensed } from "next/font/google";
 import Script from "next/script";
 import { Analytics } from "@vercel/analytics/next";
 import { Providers } from "../providers";
@@ -10,15 +10,16 @@ import { getDictionary, getLocale } from "@/i18n/server";
 import { THEME_INIT_SCRIPT } from "@/components/ThemeToggle";
 import "../globals.css";
 
-const body = Inter({
+const body = Barlow({
   variable: "--font-body",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
 });
 
-const display = Bricolage_Grotesque({
+const display = Barlow_Condensed({
   variable: "--font-display",
   subsets: ["latin"],
-  weight: ["600", "800"],
+  weight: ["600", "700", "800"],
 });
 
 // Absolute URLs for hreflang links and link previews; previews use their Vercel URL.

@@ -229,7 +229,6 @@ export function OracleGame() {
       <MoneyRain trigger={rain.n} amount={rain.amount} />
       <header className="flex flex-wrap items-center gap-3">
         <h1 className="font-display text-4xl font-extrabold sm:text-5xl">{o.title}</h1>
-        <span className="rounded-full bg-accent-2 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wide text-white">{o.secret}</span>
         <p className="w-full max-w-2xl text-sm text-muted">{o.lead}</p>
       </header>
 

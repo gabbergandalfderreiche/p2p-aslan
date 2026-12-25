@@ -5,25 +5,29 @@ import { useConnection, useSwitchChain } from "wagmi";
 import { SiteHeader } from "./SiteHeader";
 import { LegalFooter } from "./LegalFooter";
 import { BetaGate } from "./BetaGate";
+import { BottomNav } from "./SiteNav";
 import { PhantomAutoHelp, PhantomHelpLink } from "./PhantomHelp";
 import { DEPLOYMENT } from "@/lib/bets";
 import { activeChain, NETWORK, txUrl } from "@/lib/network";
 import { useT } from "@/i18n/client";
 
-/** Header, testnet banner, beta notice and network checks shared by all app pages. */
-export function AppFrame({ children }: { children: ReactNode }) {
+/**
+ * Header, testnet banner, beta notice and network checks shared by all app pages. The lobby can be
+ * looked at right away; there the beta notice comes up with the first bet.
+ */
+export function AppFrame({ children, lobby = false }: { children: ReactNode; lobby?: boolean }) {
   const { t } = useT();
   const { isConnected, chainId } = useConnection();
   const switchChain = useSwitchChain();
   const wrongChain = isConnected && chainId !== activeChain.id;
 
   return (
-    <BetaGate>
+    <BetaGate onDemand={lobby}>
       <SiteHeader app />
-      <div className="border-b border-line bg-surface-2 px-4 py-2 text-center text-xs font-semibold text-accent-ink">
+      <div className="border-b border-line bg-surface-2 px-4 py-1.5 text-center text-xs font-semibold text-accent-ink">
         {NETWORK === "local" ? t.app.localBanner : t.app.testnetBanner}
       </div>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
+      <main className={`mx-auto w-full flex-1 px-3 sm:px-4 ${lobby ? "max-w-[86rem] py-4" : "max-w-6xl py-8"}`}>
         {wrongChain && (
           <div className="card mb-6 flex flex-wrap items-center justify-between gap-3 p-4">
             <span>
@@ -38,6 +42,9 @@ export function AppFrame({ children }: { children: ReactNode }) {
         {DEPLOYMENT ? children : <div className="card p-6 text-muted">{t.app.notDeployed}</div>}
       </main>
       <LegalFooter />
+      {/* Room for the bar at the bottom on phones. */}
+      <div className="h-32 shrink-0 md:h-0" />
+      <BottomNav />
       <PhantomAutoHelp />
     </BetaGate>
   );

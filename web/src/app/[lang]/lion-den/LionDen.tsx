@@ -158,7 +158,6 @@ export function LionDen() {
       <header className="flex flex-wrap items-center gap-3">
         <Crown />
         <h1 className="font-display text-4xl font-extrabold sm:text-5xl">{g.title}</h1>
-        <span className="rounded-full bg-accent-2 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wide text-white">{g.secret}</span>
         {/* The oracle owl perched next to the lion's game: leads to the book slot. */}
         <Link href={path("/oracle")} title={t.oracle.title} className="group ml-auto flex items-center gap-2">
           <span className="hidden text-xs font-bold text-muted group-hover:text-ink sm:inline">{t.oracle.title} →</span>

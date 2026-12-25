@@ -6,23 +6,12 @@ import { zeroAddress } from "viem";
 import { useConnection, useReadContract, useReadContracts } from "wagmi";
 import { LeagueFilter } from "@/components/LeagueFilter";
 import { TeamBadge } from "../match-bet/MatchBetParts";
-import { betEscrowAbi, matchBetsAbi } from "@/generated/contracts";
+import { betEscrowAbi } from "@/generated/contracts";
 import { DEPLOYMENT, fmtUsd, Status, TOKEN_SYMBOL, type Bet } from "@/lib/bets";
-import { fmtQuote, freePicks, groupByLeague, quoteOf, MATCH_BETS, MatchStatus, Pick, useMatches, type MatchBet } from "@/lib/matches";
+import { fmtQuote, freePicks, groupByLeague, quoteOf, Pick, useMatches } from "@/lib/matches";
+import { newest, POLL, same, useOpenMatchBets } from "@/lib/openBets";
 import { fmtDate, useNow } from "@/lib/time";
 import { useT } from "@/i18n/client";
-
-const SCAN = 200n; // newest bets read per contract; older open ones have usually kicked off anyway
-const POLL = { refetchInterval: 20_000 } as const;
-
-function newest(count: bigint | undefined) {
-  const ids: bigint[] = [];
-  const n = count ?? 0n;
-  for (let id = n; id > 0n && id > n - SCAN; id--) ids.push(id);
-  return ids;
-}
-
-const same = (a?: string, b?: string) => Boolean(a && b && a.toLowerCase() === b.toLowerCase());
 
 /** Bets that anyone with the link can take: football first (by league), then custom claims. */
 export function OpenBets() {
@@ -34,24 +23,7 @@ export function OpenBets() {
   const { matches, isLoading: matchesLoading } = useMatches();
   const [league, setLeague] = useState<string | null>(null);
 
-  // Football bets
-  const matchCount = useReadContract({
-    address: MATCH_BETS,
-    abi: matchBetsAbi,
-    functionName: "betCount",
-    query: { enabled: Boolean(MATCH_BETS), ...POLL },
-  });
-  const matchIds = newest(matchCount.data);
-  const matchBets = useReadContracts({
-    contracts: matchIds.map((id) => ({ address: MATCH_BETS, abi: matchBetsAbi, functionName: "getBet", args: [id] }) as const),
-    query: { enabled: matchIds.length > 0, ...POLL },
-  });
-  const football = matchIds.flatMap((id, i) => {
-    const b = matchBets.data?.[i]?.result as MatchBet | undefined;
-    const m = b && matches.find((x) => x.id === b.matchId);
-    if (!b || !m || b.status !== MatchStatus.Open || b.taker !== zeroAddress || m.kickoff <= now + 60) return [];
-    return [{ id, bet: b, match: m, competition: m.competition, kickoff: m.kickoff, mine: same(b.creator, address) }];
-  });
+  const { open: football, isLoading: betsLoading } = useOpenMatchBets(matches);
   const groups = groupByLeague(football);
   const counts = Object.fromEntries(groups.map((g) => [g.league, g.items.length]));
   const shown = groups.filter((g) => league === null || g.league === league);
@@ -70,7 +42,7 @@ export function OpenBets() {
     return [{ id, bet: b, mine: same(b.creator, address) }];
   });
 
-  const loading = matchesLoading || matchBets.isLoading || customBets.isLoading;
+  const loading = matchesLoading || betsLoading || customBets.isLoading;
   const pickLabel = (p: number, home: string, away: string) =>
     p === Pick.Home ? mt.wins(home) : p === Pick.Away ? mt.wins(away) : mt.draw;
 
@@ -82,7 +54,7 @@ export function OpenBets() {
       <section className="mt-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 className="font-display text-xl font-extrabold">{o.football}</h2>
-          <Link href={path("/app")} className="text-sm font-semibold underline">
+          <Link href={path()} className="text-sm font-semibold underline">
             {o.createOwn}
           </Link>
         </div>
