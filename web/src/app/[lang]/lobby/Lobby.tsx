@@ -79,14 +79,14 @@ export function Lobby() {
           <div className="skeleton h-72" />
         ) : (
           featured && (
-            <section className="stadium px-4 pb-5 pt-4 sm:px-6">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <section className="stadium flex flex-col px-4 pb-5 pt-4 sm:min-h-[25rem] sm:px-6">
+              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-sm sm:justify-center">
                 <h2 className="font-bold" title={l.featuredWhy}>
                   {l.featured} <span className="font-normal opacity-70">{featured.competition}</span>
                 </h2>
                 <span className="num opacity-80">{l.startsIn(until(featured.kickoff - now))}</span>
               </div>
-              <div className="my-5 grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-5">
+              <div className="my-6 grid flex-1 grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-5">
                 <Side name={featured.home} model={model} />
                 <span className="font-display text-xl font-extrabold opacity-60 sm:text-3xl">vs</span>
                 <Side name={featured.away} model={model} />

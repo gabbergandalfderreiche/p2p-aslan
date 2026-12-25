@@ -708,9 +708,8 @@ body {
   isolation: isolate;
   color: #f5f0fc;
   background:
-    conic-gradient(from 152deg at 12% -12%, transparent 0 8deg, rgba(247, 183, 49, 0.2) 20deg, transparent 38deg),
-    conic-gradient(from 170deg at 88% -12%, transparent 0 8deg, rgba(98, 198, 255, 0.2) 22deg, transparent 38deg),
-    linear-gradient(180deg, #1c1329 0%, #251838 62%, #14361f 62.3%, #0e2716 100%);
+    linear-gradient(180deg, rgba(16, 12, 23, 0.25), rgba(16, 12, 23, 0.6)),
+    #1c1329 url("/stadium.webp") center 12% / cover;
   border: 1px solid #3b2d50;
   border-radius: 18px;
 }
