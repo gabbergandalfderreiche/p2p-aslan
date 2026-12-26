@@ -259,7 +259,9 @@ function houseKey() {
 export const houseAddress = () => privateKeyToAccount(houseKey()).address;
 
 /** Credits a tUSD transfer from `player` to the house wallet, once per transaction. */
-export async function deposit(player: Address, hash: Hash) {
+export async function deposit(player: Address, rawHash: Hash) {
+  // Nodes accept a hash in any letter case; without this 0xab… and 0xAB… would each be credited.
+  const hash = rawHash.toLowerCase() as Hash;
   if (!token) throw new DenError("house-off");
   const house = houseAddress();
   const receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 30_000 });

@@ -4,6 +4,19 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // Nobody may show our pages inside their own site (click traps on the bet buttons).
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+        ],
+      },
+    ];
+  },
   // Club crests: fetched, shrunk and cached by our server, so visitors never contact the source.
   images: {
     remotePatterns: [{ protocol: "https", hostname: "crests.football-data.org", pathname: "/*.png", search: "" }],

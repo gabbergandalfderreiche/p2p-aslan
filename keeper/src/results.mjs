@@ -4,8 +4,12 @@
 //   1. list   – upcoming matches of the chosen competitions (football-data.org) that are not onchain yet
 //   2. report – for listed matches past kickoff + 2h without a result: fetch the final score and
 //               assert it to UMA (with the bond); cancelled/postponed matches are reported as VOID
-//   3. settle – close assertions whose liveness is over, pay out every bet that can be settled and
+//   3. watch  – anyone may report a result, so every pending report is compared with the API; a false
+//               one is disputed (same bond, returned with the reporter's half once UMA rejects it)
+//   4. settle – close assertions whose liveness is over, pay out every bet that can be settled and
 //               refund bets nobody took before kickoff (the stake always goes back to the creator)
+//
+// Reports we cannot confirm ourselves are never settled by us; the log then says CHECK BY HAND.
 //
 // Nothing here can decide a result on its own: every report is an UMA assertion that anyone can
 // dispute during the liveness period, and a wrong one costs the bot its bond.
@@ -30,6 +34,7 @@ import { baseSepolia } from "viem/chains";
 
 const matchBetsAbi = parseAbi([
   "function curator() view returns (address)",
+  "function oracle() view returns (address)",
   "function bondCurrency() view returns (address)",
   "function bond() view returns (uint256)",
   "function liveness() view returns (uint64)",
@@ -55,6 +60,15 @@ const bondAbi = parseAbi([
   "function allocateTo(address to, uint256 amount)", // UMA TestnetERC20 / local mock: free test tokens
 ]);
 
+const oracleAbi = parseAbi([
+  "struct Settings { bool arbitrateViaEscalationManager; bool discardOracle; bool validateDisputers; address assertingCaller; address escalationManager; }",
+  "struct Assertion { Settings settings; address asserter; uint64 assertionTime; bool settled; address currency; uint64 expirationTime; bool settlementResolution; bytes32 domainId; bytes32 identifier; uint256 bond; address callbackRecipient; address disputer; }",
+  "function getAssertion(bytes32 assertionId) view returns (Assertion)",
+  "function disputeAssertion(bytes32 assertionId, address disputer)",
+]);
+
+const NO_ASSERTION = `0x${"0".repeat(64)}`;
+const NOBODY = `0x${"0".repeat(40)}`;
 const Result = { HOME: 1, DRAW: 2, AWAY: 3, VOID: 4 };
 const OPEN = 1; // MatchBets.Status.Open
 const ACTIVE = 2; // MatchBets.Status.Active
@@ -209,14 +223,15 @@ async function round() {
     const m = matches.get(id);
     return (
       m.result === 0 &&
-      m.assertionId === `0x${"0".repeat(64)}` &&
+      m.assertionId === NO_ASSERTION &&
       now >= m.kickoff + Number(resultDelay) &&
       now <= m.kickoff + Number(resultTimeout)
     );
   });
-  const results = new Map();
-  for (const id of due) if (manual.has(id)) results.set(id, manual.get(id));
-  const fromApi = due.filter((id) => !results.has(id));
+  const pending = ids.filter((id) => matches.get(id).assertionId !== NO_ASSERTION);
+  const known = new Map(); // the true result of every due or already reported match we could look up
+  for (const id of [...due, ...pending]) if (manual.has(id)) known.set(id, manual.get(id));
+  const fromApi = [...due, ...pending].filter((id) => !known.has(id));
   if (fromApi.length && haveApi) {
     // The API accepts many ids per call, which keeps us far below the free plan's 10 calls/minute.
     await attempt("fetching results", async () => {
@@ -224,7 +239,7 @@ async function round() {
         const { matches: found } = await api(`/matches?ids=${fromApi.slice(i, i + 50).join(",")}`);
         for (const m of found) {
           const r = resultOf(m, now);
-          if (r) results.set(BigInt(m.id), r);
+          if (r) known.set(BigInt(m.id), r);
           else log(`match ${m.id}: status ${m.status}, no result yet`);
         }
       }
@@ -233,11 +248,12 @@ async function round() {
     log(`${fromApi.length} matches wait for a result, but FOOTBALL_DATA_TOKEN is not set`);
   }
 
-  if (results.size && account) {
+  const results = new Map(due.filter((id) => known.has(id)).map((id) => [id, known.get(id)]));
+
+  /** Makes sure the bot holds `needed` bond tokens and `spender` may pull them. */
+  async function fundBond(spender, needed) {
     const bondCurrency = await client.readContract({ ...mb, functionName: "bondCurrency" });
-    const bond = await client.readContract({ ...mb, functionName: "bond" });
     const token = { address: bondCurrency, abi: bondAbi };
-    const needed = bond * BigInt(results.size);
     const balance = await client.readContract({ ...token, functionName: "balanceOf", args: [account.address] });
     // Testnets only: the bond currency is a free test token. On mainnet the bot must be funded.
     if (balance < needed) {
@@ -247,12 +263,44 @@ async function round() {
         args: [account.address, needed - balance],
       });
     }
-    const allowance = await client.readContract({ ...token, functionName: "allowance", args: [account.address, d.matchBets] });
+    const allowance = await client.readContract({ ...token, functionName: "allowance", args: [account.address, spender] });
     if (allowance < needed) {
-      await send("approve bond", { ...token, functionName: "approve", args: [d.matchBets, needed] });
+      await send("approve bond", { ...token, functionName: "approve", args: [spender, needed] });
     }
   }
+
+  // 3. watch pending reports. This comes before our own reports: it is the step with a deadline.
   const label = Object.fromEntries(Object.entries(Result).map(([k, v]) => [v, k]));
+  const oracle = { address: await client.readContract({ ...mb, functionName: "oracle" }), abi: oracleAbi };
+  const disputed = new Set();
+  for (const id of pending) {
+    await attempt(`check ${id}`, async () => {
+      const m = matches.get(id);
+      const a = await client.readContract({ ...oracle, functionName: "getAssertion", args: [m.assertionId] });
+      if (a.disputer !== NOBODY) {
+        disputed.add(id);
+        return;
+      }
+      const truth = known.get(id);
+      if (truth === m.asserted) return;
+      if (!truth) return log(`match ${id}: reported as ${label[m.asserted]} by ${a.asserter}, we have no result to compare yet`);
+      const what = `match ${id}: reported as ${label[m.asserted]} by ${a.asserter}, but it is ${label[truth]}`;
+      if (now >= Number(a.expirationTime)) throw new Error(`${what}. Too late to dispute, CHECK BY HAND`);
+      log(what);
+      if (account) await fundBond(oracle.address, a.bond);
+      await send(`dispute the report of ${id}`, {
+        ...oracle,
+        functionName: "disputeAssertion",
+        args: [m.assertionId, account?.address ?? NOBODY],
+      });
+      disputed.add(id);
+    });
+  }
+
+  if (results.size && account) {
+    const bond = await client.readContract({ ...mb, functionName: "bond" });
+    await fundBond(d.matchBets, bond * BigInt(results.size));
+  }
   for (const [id, r] of results) {
     const m = matches.get(id);
     await attempt(`report ${id}`, () =>
@@ -260,10 +308,23 @@ async function round() {
     );
   }
 
-  // 3. settle assertions and bets
-  for (const id of ids) {
+  // 4. settle assertions and bets
+  for (const id of pending) {
     const m = matches.get(id);
-    if (m.assertionId === `0x${"0".repeat(64)}` || now < m.assertedAt + Number(liveness)) continue;
+    if (now < m.assertedAt + Number(liveness)) continue;
+    if (disputed.has(id)) {
+      // Works only once UMA has voted; until then the oracle refuses, which is not an error.
+      const voted = await client
+        .simulateContract({ ...mb, functionName: "settleResult", args: [id], account: account ?? undefined })
+        .then(() => true, () => false);
+      if (!voted) {
+        log(`match ${id}: disputed, waiting for UMA`);
+        continue;
+      }
+    } else if (known.get(id) !== m.asserted) {
+      log(`match ${id}: report not confirmed by us, CHECK BY HAND`);
+      continue;
+    }
     await attempt(`confirm ${id}`, () => send(`confirm result of ${id}`, { ...mb, functionName: "settleResult", args: [id] }));
   }
   const betCount = await client.readContract({ ...mb, functionName: "betCount" });

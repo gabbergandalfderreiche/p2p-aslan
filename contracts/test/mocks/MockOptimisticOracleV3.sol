@@ -5,6 +5,31 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {IOptimisticOracleV3CallbackRecipient} from "../../src/interfaces/IOptimisticOracleV3.sol";
 
+interface IOptimisticOracleV3View {
+    struct EscalationManagerSettings {
+        bool arbitrateViaEscalationManager;
+        bool discardOracle;
+        bool validateDisputers;
+        address assertingCaller;
+        address escalationManager;
+    }
+
+    struct Assertion {
+        EscalationManagerSettings escalationManagerSettings;
+        address asserter;
+        uint64 assertionTime;
+        bool settled;
+        IERC20 currency;
+        uint64 expirationTime;
+        bool settlementResolution;
+        bytes32 domainId;
+        bytes32 identifier;
+        uint256 bond;
+        address callbackRecipient;
+        address disputer;
+    }
+}
+
 /// @notice Stand-in for UMA's Optimistic Oracle V3 in tests and on the local anvil node.
 ///         Same money flow (bond pulled from the caller, returned to the asserter) and callbacks;
 ///         a dispute is resolved by whoever calls `resolveDispute` (UMA's voters on mainnet).
@@ -63,6 +88,18 @@ contract MockOptimisticOracleV3 {
         a.disputer = disputer;
         a.currency.safeTransferFrom(msg.sender, address(this), a.bond);
         IOptimisticOracleV3CallbackRecipient(a.callback).assertionDisputedCallback(id);
+    }
+
+    /// Same shape as the real oracle; the result bot reads bond, expiry and disputer from it.
+    function getAssertion(bytes32 id) external view returns (IOptimisticOracleV3View.Assertion memory r) {
+        Assertion storage a = assertions[id];
+        r.asserter = a.asserter;
+        r.settled = a.settled;
+        r.currency = a.currency;
+        r.expirationTime = a.expiresAt;
+        r.bond = a.bond;
+        r.callbackRecipient = a.callback;
+        r.disputer = a.disputer;
     }
 
     /// Undisputed after liveness -> truthful.
