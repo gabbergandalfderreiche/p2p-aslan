@@ -69,8 +69,11 @@ export function actionsFor(bet: Bet, role: Role, now: number) {
   };
 }
 
-export const fmtUsd = (value: bigint) =>
-  Number(formatUnits(value, TOKEN_DECIMALS)).toLocaleString("de-CH", { maximumFractionDigits: 2 });
+/** 20, but 15.90 (never 15.9). */
+export function fmtUsd(value: bigint) {
+  const whole = value % 1_000_000n === 0n;
+  return Number(formatUnits(value, TOKEN_DECIMALS)).toLocaleString("de-CH", { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 });
+}
 
 export function parseUsd(input: string) {
   try {

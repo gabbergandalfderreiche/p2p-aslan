@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { plain } from "./assistant";
+import { plain } from "./clubNames";
 
 /**
  * Turns a free sentence ("Ich wette 20, dass es morgen regnet") into the parts of a custom bet. Plain
@@ -80,6 +80,13 @@ export function readOwn(input: string, now: number): Own | null {
   if (!lead) text = text[0].toUpperCase() + text.slice(1);
 
   return { claim: text, led: Boolean(lead), stake, day: findDay(text, now), vague: /\d/.test(text) ? undefined : text.match(VAGUE)?.[0] };
+}
+
+/** A typed sentence as the text of a bet: clean opening, capital letter, full stop. `lead` is "Ich wette, dass". */
+export function ownClaim(input: string, lead: string, now: number) {
+  const own = readOwn(input, now);
+  const text = own ? (own.led ? `${lead} ${own.claim}` : own.claim) : input.replace(/\s+/g, " ").replace(/[\s.,!?;:]+$/, "").trim();
+  return { claim: `${text[0].toUpperCase()}${text.slice(1)}.`, stake: own?.stake };
 }
 
 /** Deadlines in unix seconds: no joining on the day itself (or for one more hour today), two days to report. */

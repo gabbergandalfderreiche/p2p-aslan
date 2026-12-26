@@ -152,7 +152,7 @@ function LionDemo() {
   );
 }
 
-// Positions in /oracle-symbols.webp; the texts match the pay table in lib/oracle/slot.ts.
+// Positions in /oracle-reel.webp; the texts match the pay table in lib/oracle/slot.ts.
 const SPINS = [
   { reels: [7, 7, 7], text: "whales" },
   { reels: [1, 5, 2], text: "nothing" },

@@ -14,7 +14,6 @@ export default async function Home() {
 
   return (
     <AppFrame lobby>
-      <h1 className="sr-only">{h.title}</h1>
       <Lobby />
 
       <section id="how" className="mt-12">

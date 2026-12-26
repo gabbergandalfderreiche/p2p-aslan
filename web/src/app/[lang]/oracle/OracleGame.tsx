@@ -293,7 +293,7 @@ export function OracleGame() {
               <div>
                 {banner.book && <BookOpening className="mx-auto w-32 sm:w-40" />}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {banner.hype === undefined && !banner.book && <img src="/owl-scroll.png" alt="" className="mx-auto h-28 w-auto" draggable={false} />}
+                {banner.hype === undefined && !banner.book && <img src="/owl-herald.webp" alt="" className="mx-auto h-28 w-auto" draggable={false} />}
                 {banner.hype !== undefined && <Sym s={banner.hype} className="oracle-hype mx-auto h-28 w-28" />}
                 <div className="font-display mt-2 text-4xl font-extrabold text-[#ffd36b] sm:text-5xl">{banner.title}</div>
                 {banner.sub && <div className="mt-2 text-lg font-bold">{banner.sub}</div>}

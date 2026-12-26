@@ -1,20 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { isAddress, parseEventLogs, zeroAddress, type Address } from "viem";
+import { isAddress, type Address } from "viem";
 import { useConnection } from "wagmi";
-import { getTransactionReceipt } from "wagmi/actions";
 import { ActionButton } from "@/components/motion/ActionButton";
 import { TxStatus } from "@/components/AppFrame";
 import { useConnectModal } from "@/components/ConnectModal";
-import { betEscrowAbi } from "@/generated/contracts";
-import { byteLength, DEPLOYMENT, MAX_CLAIM_BYTES, parseUsd, TOKEN_SYMBOL, useTokenBalance } from "@/lib/bets";
+import { byteLength, MAX_CLAIM_BYTES, parseUsd, TOKEN_SYMBOL, useTokenBalance } from "@/lib/bets";
 import type { OwnDraft } from "@/lib/ownBet";
 import { fromLocalInput, toLocalInput, useNow } from "@/lib/time";
 import { refetchSoon } from "@/lib/tx";
-import { ensureAllowance, useSend } from "@/lib/useSend";
-import { wagmiConfig } from "@/lib/wagmi";
+import { useCreateOwnBet } from "@/lib/useCreateOwnBet";
 import { useT } from "@/i18n/client";
 
 const DAY = 86_400;
@@ -22,13 +18,12 @@ const STAKES = ["5", "10", "25"];
 
 /** Form for a custom bet: claim, stake, optional opponent and arbiter, two deadlines. `draft` comes from the bet field in the lobby. */
 export function CreateBet({ embedded = false, draft = null }: { embedded?: boolean; draft?: OwnDraft | null }) {
-  const { t, path } = useT();
+  const { t } = useT();
   const c = t.app.create;
-  const router = useRouter();
   const { address } = useConnection();
   const { open } = useConnectModal();
   const now = useNow();
-  const send = useSend(t);
+  const send = useCreateOwnBet();
   const balance = useTokenBalance(address);
 
   const [claim, setClaim] = useState(draft?.claim ?? "");
@@ -65,31 +60,8 @@ export function CreateBet({ embedded = false, draft = null }: { embedded?: boole
   const canSubmit = Boolean(address) && !send.busy && bytes > 0 && amount > 0n && !problem;
 
   async function submit() {
-    if (!address || !DEPLOYMENT) return;
-    const escrow = DEPLOYMENT.escrow;
-    let id: bigint | undefined;
-    const ok = await send.run(async (step) => {
-      await ensureAllowance(step, address, escrow, amount, c.approving);
-      const hash = await step(c.creating, (write) =>
-        write({
-          address: escrow,
-          abi: betEscrowAbi,
-          functionName: "create",
-          args: [
-            claim.trim(),
-            (opp || zeroAddress) as Address,
-            (arb || zeroAddress) as Address,
-            amount,
-            joinBy,
-            decideBy,
-          ],
-        }),
-      );
-      const receipt = await getTransactionReceipt(wagmiConfig, { hash });
-      id = parseEventLogs({ abi: betEscrowAbi, logs: receipt.logs, eventName: "BetCreated" })[0]?.args.id;
-    });
+    await send.create({ claim: claim.trim(), stake: amount, joinBy, decideBy, opponent: (opp || undefined) as Address | undefined, arbiter: (arb || undefined) as Address | undefined });
     refetchSoon(balance.refetch);
-    if (ok && id !== undefined) router.push(path(`/bet?id=${id}&new=1`));
   }
 
   return (

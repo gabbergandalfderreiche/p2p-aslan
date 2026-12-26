@@ -434,7 +434,7 @@ body::before {
 
 /* Das Orakel: the slot machine. Symbols come from one sprite sheet of ten. */
 .oracle-sym {
-  background-image: url(/oracle-symbols.webp);
+  background-image: url(/oracle-reel.webp);
   background-size: 1000% 100%;
   background-repeat: no-repeat;
 }
@@ -562,7 +562,7 @@ body::before {
 }
 @media (prefers-reduced-motion: reduce) {
   .owl-sprite {
-    background-image: url(/owl-idle.webp) !important;
+    background-image: url(/owl-sit.webp) !important;
     background-size: 400% 100% !important;
   }
   .book-open {
@@ -596,7 +596,7 @@ body::before {
   72% { background-position: 60% 0; }
   86%, 100% { background-position: 100% 0; }
 }
-/* shake sheet: look left, centre, right, then the facepalm, held */
+/* shake sheet: look left, centre, right, then the head bowed, held */
 @keyframes owl-shake {
   0% { background-position: 0% 0; }
   16% { background-position: 33.333% 0; }
@@ -710,35 +710,20 @@ body::before {
 .ask input {
   outline: none;
 }
-/* The bet field is the way in: the only panel on the page with a gold frame. */
-.ask {
-  border: 1.5px solid transparent;
-  background:
-    linear-gradient(120deg, color-mix(in srgb, var(--accent) 16%, var(--surface)), var(--surface) 45%, color-mix(in srgb, var(--rival) 12%, var(--surface))) padding-box,
-    linear-gradient(120deg, var(--accent), color-mix(in srgb, var(--accent) 25%, var(--line)) 45%, var(--rival)) border-box;
-  box-shadow: 0 10px 44px -14px color-mix(in srgb, var(--accent) 55%, transparent);
-}
 .ask-field {
-  border: 1.5px solid color-mix(in srgb, var(--accent) 60%, var(--line));
-  background: var(--bg);
+  border: 1.5px solid var(--line);
+  background: var(--surface);
 }
 .ask-field:focus-within {
   border-color: var(--accent);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
 }
-.ask-caret {
-  width: 2px;
-  height: 1.3em;
-  margin-left: 2px;
-  background: var(--accent);
-}
-.ask-example {
-  border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--surface-2) 75%, transparent);
-  transition: border-color 0.15s ease;
-}
-.ask-example:hover {
-  border-color: var(--accent);
+/* Head of the match window, lit from each side in that club's colour. */
+.match-head {
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--home) 34%, transparent), transparent 46%),
+    linear-gradient(270deg, color-mix(in srgb, var(--away) 34%, transparent), transparent 46%),
+    var(--surface-2);
 }
 .slip-scroll {
   scrollbar-width: thin;
@@ -982,23 +967,6 @@ body::before {
 .odd[aria-pressed="true"]::before {
   background: var(--on-accent);
 }
-/* Duel bar: both stakes push against each other. */
-.duel {
-  display: flex;
-  height: 14px;
-  gap: 3px;
-  border-radius: 7px;
-  overflow: hidden;
-}
-.duel > span {
-  min-width: 6px;
-  transition: flex-grow 0.35s cubic-bezier(0.3, 1.3, 0.5, 1);
-}
-.offer-track {
-  height: 6px;
-  border-radius: 3px;
-  background: linear-gradient(90deg, var(--good), var(--accent) 50%, var(--bad));
-}
 .sheet {
   animation: sheet-up 0.22s ease-out;
 }
@@ -1011,7 +979,7 @@ body::before {
 }
 @media (prefers-reduced-motion: reduce) {
   .sheet { animation: none; }
-  .duel > span, .odd { transition: none; }
+  .odd { transition: none; }
 }
 
 /* Micro animations: transform and opacity only. */

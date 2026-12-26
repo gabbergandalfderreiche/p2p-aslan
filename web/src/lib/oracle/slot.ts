@@ -13,7 +13,7 @@ export const FREE_SPINS = 10;
 export const MAX_FREE_SPINS = 50;
 export const STAKES = [100_000, 500_000, 1_000_000, 2_000_000, 5_000_000, 10_000_000];
 
-/** Symbol ids are their position in /oracle-symbols.webp. */
+/** Symbol ids are their position in /oracle-reel.webp. */
 export const SYMBOLS = ["gas", "block", "key", "sat", "wallet", "hamster", "lion", "whale", "owl", "book"] as const;
 export const BOOK = 9;
 

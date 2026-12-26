@@ -7,15 +7,15 @@ export type OwlMood = "fly" | "idle" | "cheer" | "shake";
 // Sprite sheets in /public: frames side by side, 460 × 400 each, feet on the same line.
 // `ms` matches the animation length in globals.css; after it the owl goes back to idle.
 const SHEETS: Record<OwlMood, { src: string; frames: number; ms: number }> = {
-  fly: { src: "/owl-fly.webp", frames: 6, ms: 900 },
-  idle: { src: "/owl-idle.webp", frames: 4, ms: 0 },
-  cheer: { src: "/owl-fly.webp", frames: 6, ms: 1300 },
-  shake: { src: "/owl-shake.webp", frames: 4, ms: 1900 },
+  fly: { src: "/owl-land.webp", frames: 6, ms: 900 },
+  idle: { src: "/owl-sit.webp", frames: 4, ms: 0 },
+  cheer: { src: "/owl-land.webp", frames: 6, ms: 1300 },
+  shake: { src: "/owl-look.webp", frames: 4, ms: 1900 },
 };
 
 /**
- * The oracle owl perched on the slot: flies in, blinks while waiting, flaps on a win and shakes its
- * head (facepalm) on a miss. Every mood but idle plays once and then hands back to idle; `play`
+ * The oracle owl perched on the slot: flies in, blinks while waiting, flaps on a win; on a miss it looks
+ * around and bows its head. Every mood but idle plays once and then hands back to idle; `play`
  * changes for each new reaction so the same mood can play twice in a row.
  */
 export function OwlSprite({ mood, play, onDone, className = "" }: { mood: OwlMood; play: number; onDone: () => void; className?: string }) {

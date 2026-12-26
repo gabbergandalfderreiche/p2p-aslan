@@ -1,20 +1,23 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { TeamBadge } from "../match-bet/MatchBetParts";
 import { Handoff } from "@/components/motion/Handoff";
 import { LeagueFilter } from "@/components/LeagueFilter";
-import type { Idea, Listed } from "@/lib/assistant";
-import { fmtQuote, leaguesOf, Pick, PICK_SIGN, PICKS, Result, useMatches, type PickValue } from "@/lib/matches";
+import type { Listed } from "@/lib/assistant";
+import { fmtUsd, parseUsd, TOKEN_SYMBOL } from "@/lib/bets";
 import { stageColours } from "@/lib/clubColours";
-import { buildModel, fairQuote, type Model } from "@/lib/model";
+import { FACTS } from "@/lib/facts";
+import { leaguesOf, Pick, Result, takerStakeFor, useMatches, type PickValue } from "@/lib/matches";
+import { buildModel, fairQuote } from "@/lib/model";
 import { useOpenMatchBets } from "@/lib/openBets";
-import { useNow } from "@/lib/time";
+import { closeMatch, openMatch, useOpenMatch } from "@/lib/openMatch";
+import { fmtClock, fmtDay, startOfDay, useNow } from "@/lib/time";
 import { useT } from "@/i18n/client";
 import { Ask } from "./Ask";
-import { Form } from "./Form";
 import { GameBar, GameCards } from "./GameCards";
+import { Chevron, MatchDialog } from "./MatchDialog";
+import { backFor, Odds } from "./Odds";
 import { Slip, type Draft } from "./Slip";
 import { TopMatches } from "./TopMatches";
 
@@ -22,16 +25,17 @@ const CLOSE_BEFORE_KICKOFF = 60; // seconds; a transaction sent later would like
 const FEATURED_WITHIN = 4 * 86_400;
 const FEATURED = 5;
 
-/** The betting lobby: ask bar, top matches, all matches with suggested odds, and the slip next to them. The games come last. */
+/** The betting lobby: what this is, top matches, search, all matches, and the slip next to them. The games come last. */
 export function Lobby() {
-  const { t, locale, path } = useT();
+  const { t, locale } = useT();
   const l = t.lobby;
+  const mt = t.matches;
   const now = useNow();
   const { matches, isLoading } = useMatches();
   const { open } = useOpenMatchBets(matches);
   const [league, setLeague] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [sheet, setSheet] = useState(false);
+  const openId = useOpenMatch();
 
   // Ratings only change when a match gets its result.
   const settled = matches.filter((m) => m.result !== Result.None).length;
@@ -54,73 +58,98 @@ export function Lobby() {
 
   // A match that kicked off can't be bet on any more.
   const active = draft && upcoming.some((m) => m.id === draft.match.id) ? draft : null;
+  const opened = upcoming.find((m) => String(m.id) === openId) ?? null;
+  const offersFor = (m: Listed) => open.filter((o) => o.match.id === m.id && !o.mine);
 
-  function choose(match: Listed, pick: PickValue, stake?: string, quote?: number) {
-    if (active?.match.id === match.id && active.pick === pick && stake === undefined && quote === undefined) {
-      setDraft(null);
-      return;
-    }
-    const q = quote ?? fairQuote(model.probs(match.home, match.away), pick);
-    setDraft({ match, pick, stake: stake ?? active?.stake ?? "10", quote: (q / 100).toFixed(2) });
-  }
-  function onIdea(i: Idea) {
-    choose(i.match, i.pick, i.stake ?? active?.stake ?? "10", i.quote);
-    setSheet(true);
-  }
-  function clear() {
-    setDraft(null);
-    setSheet(false);
+  function choose(match: Listed, pick: PickValue) {
+    if (active?.kind === "result" && active.match.id === match.id && active.pick === pick) return setDraft(null);
+    setDraft({ kind: "result", match, pick, stake: active?.stake ?? "10", quote: fairQuote(model.probs(match.home, match.away), pick) });
   }
 
   const odds = (match: Listed, big = false) => (
-    <Odds match={match} model={model} big={big} selected={active?.match.id === match.id ? active.pick : null} onPick={(p) => choose(match, p)} />
+    <Odds match={match} model={model} big={big} selected={active?.kind === "result" && active.match.id === match.id ? active.pick : null} onPick={(p) => choose(match, p)} />
   );
-  const slip = active && <Slip draft={active} model={model} onChange={setDraft} onClear={clear} />;
+  const slip = active && <Slip framed={opened !== null} draft={active} model={model} onChange={setDraft} onClear={() => setDraft(null)} />;
+  // One line that explains the numbers with the first match below it.
+  const sample = shown[0] && model.probs(shown[0].home, shown[0].away);
+  const likely = sample && sample[Pick.Home] >= sample[Pick.Away] ? Pick.Home : Pick.Away;
 
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
-      <div className="min-w-0 space-y-5">
-        <Ask matches={upcoming} model={model} now={now} top={featured[0]?.home} onIdea={onIdea} />
+      <div className="min-w-0 space-y-6">
+        <header>
+          <h1 className="font-display max-w-3xl text-balance text-3xl font-extrabold leading-tight sm:text-4xl">{l.intro.title}</h1>
+          <p className="mt-1.5 max-w-3xl text-muted">{l.intro.text}</p>
+          <ol className="mt-3 flex flex-col gap-x-6 gap-y-1.5 text-sm font-semibold sm:flex-row sm:flex-wrap">
+            {l.intro.steps.map((step, i) => (
+              <li key={step} className="flex items-center gap-2">
+                <span className="num grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent text-xs font-extrabold text-on-accent">{i + 1}</span>
+                {step}
+              </li>
+            ))}
+          </ol>
+        </header>
 
         <Handoff ready={!loading} skeleton={<div className="skeleton h-[23.5rem] sm:h-[27rem]" />}>
-          {featured.length > 0 && <TopMatches matches={featured} model={model} now={now} hold={active !== null} odds={(m) => odds(m, true)} />}
+          {featured.length > 0 && (
+            <TopMatches matches={featured} model={model} now={now} hold={active !== null || opened !== null} odds={(m) => odds(m, true)} onOpen={(m) => openMatch(m.id)} />
+          )}
         </Handoff>
 
-        <section aria-label={l.allMatches}>
-          <LeagueFilter leagues={leagues} counts={counts} value={league} onChange={setLeague} />
+        <section aria-labelledby="all-matches">
+          <h2 id="all-matches" className="font-display mb-2 text-2xl font-extrabold">
+            {l.allMatches}
+          </h2>
+          <Ask
+            matches={upcoming}
+            model={model}
+            now={now}
+            onOpen={(m, d) => {
+              setDraft(d);
+              openMatch(m.id);
+            }}
+          />
+          <div className="mt-3">
+            <LeagueFilter leagues={leagues} counts={counts} value={league} onChange={setLeague} />
+          </div>
           <Handoff ready={!loading} skeleton={<ListSkeleton />}>
           {shown.length === 0 && <p className="card p-5 text-muted">{l.noMatches}</p>}
+          {sample && (
+            <p className="num mb-4 text-sm text-muted">
+              {l.howTo(likely === Pick.Home ? shown[0].home : shown[0].away, percent(sample[likely]), fmtUsd(backFor(fairQuote(sample, likely))))}
+            </p>
+          )}
           <div className="space-y-6">
             {days.map(({ day, items }) => (
               <div key={day}>
-                <h2 className="font-display mb-2 text-xl font-extrabold">{dayName(day, now, locale, l)}</h2>
+                <h3 className="font-display mb-2 text-xl font-extrabold">{fmtDay(items[0].kickoff, now, locale, l)}</h3>
                 <ul className="card divide-y divide-line overflow-hidden">
                   {items.map((m) => {
-                    const offers = open.filter((o) => o.match.id === m.id && !o.mine);
+                    const offers = offersFor(m);
                     const [home, away] = stageColours(m.home, m.away);
                     return (
-                      <li key={String(m.id)} style={{ "--home": home, "--away": away } as CSSProperties} className="match-row grid gap-3 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_17rem] sm:items-center sm:px-4">
-                        <div className="flex items-center gap-3">
-                          <span className="num w-11 shrink-0 text-sm text-muted">{clock(m.kickoff, locale)}</span>
-                          <div className="min-w-0 flex-1 space-y-1">
+                      <li key={String(m.id)} style={{ "--home": home, "--away": away } as CSSProperties} className="match-row grid gap-2 p-2 sm:grid-cols-[minmax(0,1fr)_18rem] sm:items-center sm:pr-3">
+                        <button
+                          type="button"
+                          onClick={() => openMatch(m.id)}
+                          aria-label={`${m.home} – ${m.away}, ${fmtClock(m.kickoff, locale)}. ${l.allBets}`}
+                          className="group flex min-w-0 items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-surface-2/70"
+                        >
+                          <span className="num w-10 shrink-0 text-sm text-muted">{fmtClock(m.kickoff, locale)}</span>
+                          <span className="min-w-0 flex-1 space-y-1">
                             {[m.home, m.away].map((team) => (
-                              <div key={team} className="flex items-center gap-2">
-                                <TeamBadge name={team} size={20} />
+                              <span key={team} className="flex items-center gap-2">
+                                <TeamBadge name={team} size={22} />
                                 <span className="truncate font-semibold">{team}</span>
-                                <Form team={team} model={model} className="ml-auto" />
-                              </div>
+                              </span>
                             ))}
-                          </div>
-                        </div>
+                            {offers.length > 0 && <span className="block text-sm font-bold text-rival">{l.openHere(offers.length)}</span>}
+                          </span>
+                          <span className="num flex shrink-0 items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-sm font-bold text-accent-ink group-hover:border-accent">
+                            {l.moreBets(FACTS.length)} <Chevron />
+                          </span>
+                        </button>
                         {odds(m)}
-                        {offers.length > 0 && (
-                          <Link
-                            href={path(offers.length === 1 ? `/match-bet?id=${offers[0].id}` : "/open-bets")}
-                            className="text-sm font-bold text-rival hover:underline sm:col-span-2"
-                          >
-                            {l.openHere(offers.length)} →
-                          </Link>
-                        )}
                       </li>
                     );
                   })}
@@ -148,15 +177,8 @@ export function Lobby() {
       <div className="sticky top-20 hidden max-h-[calc(100dvh-6rem)] flex-col gap-5 lg:flex">
         <aside className="card slip-scroll min-h-0 overflow-y-auto p-4" aria-label={l.slip.title}>
           <h2 className="font-display mb-3 text-xl font-extrabold">{l.slip.title}</h2>
-          {slip ?? (
+          {(!opened && slip) || (
             <div className="rounded-xl border border-dashed border-line p-5 text-center">
-              <div className="mb-4 flex justify-center gap-2" aria-hidden>
-                {["1", "X", "2"].map((x) => (
-                  <span key={x} className="font-display grid h-10 w-10 place-items-center rounded-lg bg-surface-2 text-lg font-extrabold text-muted">
-                    {x}
-                  </span>
-                ))}
-              </div>
               <p className="font-bold">{l.slip.emptyTitle}</p>
               <p className="mt-1 text-sm text-muted">{l.slip.empty}</p>
             </div>
@@ -166,22 +188,34 @@ export function Lobby() {
         {!active && <GameBar />}
       </div>
 
-      {active && !sheet && (
+      {active && !opened && (
         <div className="fixed inset-x-3 bottom-[4.75rem] z-30 md:bottom-4 lg:hidden">
-          <button
-            type="button"
-            onClick={() => setSheet(true)}
-            aria-label={l.slip.open}
-            className="btn btn-primary w-full !justify-between shadow-[0_8px_30px_rgba(0,0,0,0.5)]"
-          >
-            <span className="truncate">
-              {PICK_SIGN[active.pick]} · {active.match.home} – {active.match.away}
+          <button type="button" onClick={() => openMatch(active.match.id)} className="btn btn-primary w-full !justify-between text-left shadow-[0_8px_30px_rgba(0,0,0,0.5)]">
+            <span className="min-w-0">
+              <span className="block truncate leading-tight">
+                {active.kind === "claim" ? active.claim : active.pick === Pick.Home ? mt.wins(active.match.home) : active.pick === Pick.Away ? mt.wins(active.match.away) : mt.draw}
+              </span>
+              <span className="num block text-sm font-semibold opacity-80">
+                {active.stake || "0"} → {fmtUsd(parseUsd(active.stake) + (active.kind === "result" ? takerStakeFor(parseUsd(active.stake), active.quote) : parseUsd(active.stake)))} {TOKEN_SYMBOL}
+              </span>
             </span>
-            <span className="num shrink-0">{active.quote} ↑</span>
+            <span className="shrink-0">{l.slip.open}</span>
           </button>
         </div>
       )}
-      {active && sheet && <Sheet onClose={() => setSheet(false)}>{slip}</Sheet>}
+      {opened && (
+        <MatchDialog
+          key={String(opened.id)}
+          match={opened}
+          model={model}
+          now={now}
+          draft={active?.match.id === opened.id ? active : null}
+          offers={offersFor(opened)}
+          slip={active?.match.id === opened.id ? slip : null}
+          onDraft={setDraft}
+          onClose={closeMatch}
+        />
+      )}
     </div>
   );
 }
@@ -200,85 +234,7 @@ function ListSkeleton() {
   );
 }
 
-/** Bet slip as a sheet from below, on phones and tablets. */
-function Sheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
-  const { t } = useT();
-  const s = t.lobby.slip;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  return (
-    <div className="fixed inset-0 z-40 flex items-end bg-black/60 lg:hidden" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={s.title}
-        className="sheet max-h-[90dvh] w-full overflow-y-auto rounded-t-2xl border-t border-line bg-surface p-4 pb-8"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-display text-xl font-extrabold">{s.title}</h2>
-          <button type="button" autoFocus onClick={onClose} className="flex h-9 items-center gap-2 rounded-lg px-2 text-sm text-muted">
-            {t.connect.close} ↓
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-function Odds({
-  match,
-  model,
-  selected,
-  onPick,
-  big,
-}: {
-  match: Listed;
-  model: Model;
-  selected: PickValue | null;
-  onPick: (p: PickValue) => void;
-  big: boolean;
-}) {
-  const { t, locale } = useT();
-  const mt = t.matches;
-  const p = model.probs(match.home, match.away);
-  const [home, away] = stageColours(match.home, match.away);
-  const tone = { [Pick.Home]: home, [Pick.Draw]: "var(--muted)", [Pick.Away]: away } as Record<number, string>;
-  return (
-    <div className="grid grid-cols-3 gap-2">
-      {PICKS.map((pick) => {
-        const name = pick === Pick.Home ? mt.wins(match.home) : pick === Pick.Away ? mt.wins(match.away) : mt.draw;
-        const quote = fmtQuote(fairQuote(p, pick), locale);
-        const pct = Math.round(p[pick] * 100);
-        return (
-          <button
-            key={pick}
-            type="button"
-            aria-pressed={selected === pick}
-            aria-label={`${name}, ${mt.quoteShort} ${quote}, ${t.lobby.chance} ${pct} %`}
-            title={name}
-            onClick={() => onPick(pick)}
-            className={`odd px-2.5 text-left ${big ? "py-2.5 text-ink" : "py-1.5"}`}
-            style={{ "--p": p[pick], "--tone": tone[pick] } as CSSProperties}
-          >
-            <span className="flex justify-between text-xs opacity-75">
-              <span className="font-bold">{PICK_SIGN[pick]}</span>
-              <span className="num">{pct} %</span>
-            </span>
-            <span className={`num font-display block font-extrabold leading-tight ${big ? "text-3xl" : "text-xl"}`}>{quote}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 const percent = (x: number) => String(Math.round(x * 100));
-const startOfDay = (sec: number) => new Date(sec * 1000).setHours(0, 0, 0, 0);
 
 function groupByDay(items: Listed[]) {
   const days = new Map<number, Listed[]>();
@@ -288,13 +244,3 @@ function groupByDay(items: Listed[]) {
   }
   return [...days].map(([day, list]) => ({ day, items: list }));
 }
-
-function dayName(day: number, now: number, locale: string, l: { today: string; tomorrow: string }) {
-  const off = Math.round((day - startOfDay(now)) / 86_400_000);
-  if (off === 0) return l.today;
-  if (off === 1) return l.tomorrow;
-  return new Date(day).toLocaleDateString(locale === "de" ? "de-CH" : "en-GB", { weekday: "long", day: "numeric", month: "long" });
-}
-
-const clock = (sec: number, locale: string) =>
-  new Date(sec * 1000).toLocaleTimeString(locale === "de" ? "de-CH" : "en-GB", { hour: "2-digit", minute: "2-digit" });

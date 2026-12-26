@@ -9,6 +9,7 @@ import { useOnScreen } from "@/lib/useOnScreen";
 import type { Model } from "@/lib/model";
 import { useT } from "@/i18n/client";
 import { Form } from "./Form";
+import { Chevron } from "./MatchDialog";
 
 const TURN_MS = 7000;
 
@@ -34,6 +35,7 @@ export function TopMatches({
   now,
   hold,
   odds,
+  onOpen,
 }: {
   matches: Listed[];
   model: Model;
@@ -41,6 +43,7 @@ export function TopMatches({
   /** A pick is on the slip: stay on this match. */
   hold: boolean;
   odds: (m: Listed) => ReactNode;
+  onOpen: (m: Listed) => void;
 }) {
   const { t } = useT();
   const l = t.lobby;
@@ -89,13 +92,22 @@ export function TopMatches({
         <span className="num opacity-90">{l.startsIn(until(match.kickoff - now))}</span>
       </div>
 
-      <div key={String(match.id)} className="my-5 grid min-h-40 flex-1 grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-5">
+      <button
+        key={String(match.id)}
+        type="button"
+        onClick={() => onOpen(match)}
+        aria-label={`${match.home} – ${match.away}. ${l.allBets}`}
+        className="group my-4 grid min-h-40 flex-1 grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-2xl sm:gap-5"
+      >
         <Side name={match.home} model={model} className="enter-left" />
         <span className="enter-vs font-display text-2xl font-extrabold sm:text-5xl">
           <span className="[text-shadow:0_0_18px_rgba(242,165,22,0.8)]">VS</span>
         </span>
         <Side name={match.away} model={model} className="enter-right" />
-      </div>
+        <span className="col-span-3 mx-auto mt-2 flex items-center gap-2 rounded-lg bg-black/45 px-3.5 py-2 text-sm font-bold group-hover:bg-black/65">
+          {l.allBets} <Chevron />
+        </span>
+      </button>
       {odds(match)}
 
       {matches.length > 1 && (
@@ -143,11 +155,11 @@ function vars(m: Listed) {
 
 function Side({ name, model, className }: { name: string; model: Model; className: string }) {
   return (
-    <div className={`flex min-w-0 flex-col items-center gap-2 text-center ${className}`}>
+    <span className={`flex min-w-0 flex-col items-center gap-2 text-center ${className}`}>
       <TeamBadge name={name} size={84} />
       <span className="font-display text-2xl font-extrabold uppercase leading-none [text-shadow:0_2px_14px_rgba(0,0,0,0.7)] sm:text-4xl">{name}</span>
       <Form team={name} model={model} />
-    </div>
+    </span>
   );
 }
 

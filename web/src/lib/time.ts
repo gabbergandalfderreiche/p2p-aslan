@@ -36,3 +36,21 @@ export function fmtDate(sec: number, locale: string) {
     timeStyle: "short",
   });
 }
+
+const tag = (locale: string) => (locale === "de" ? "de-CH" : "en-GB");
+export const startOfDay = (sec: number) => new Date(sec * 1000).setHours(0, 0, 0, 0);
+
+/** "18:30" */
+export const fmtClock = (sec: number, locale: string) => new Date(sec * 1000).toLocaleTimeString(tag(locale), { hour: "2-digit", minute: "2-digit" });
+
+/** "Heute", "Morgen" or "Samstag, 2. Januar" for the day a moment falls on. */
+export function fmtDay(sec: number, now: number, locale: string, words: { today: string; tomorrow: string }) {
+  const off = Math.round((startOfDay(sec) - startOfDay(now)) / 86_400_000);
+  if (off === 0) return words.today;
+  if (off === 1) return words.tomorrow;
+  return new Date(sec * 1000).toLocaleDateString(tag(locale), { weekday: "long", day: "numeric", month: "long" });
+}
+
+/** "Heute, 18:30" */
+export const fmtWhen = (sec: number, now: number, locale: string, words: { today: string; tomorrow: string }) =>
+  `${fmtDay(sec, now, locale, words)}, ${fmtClock(sec, locale)}`;

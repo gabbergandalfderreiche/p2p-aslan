@@ -226,7 +226,7 @@ export function Slip({
   pick,
   winsOn,
   stake,
-  quote,
+  pot,
   state,
 }: {
   role: string;
@@ -235,7 +235,7 @@ export function Slip({
   pick: string;
   winsOn: string;
   stake: bigint;
-  quote: string;
+  pot: bigint;
   state: "won" | "lost" | "open" | "normal";
 }) {
   const { t } = useT();
@@ -277,7 +277,7 @@ export function Slip({
           {fmtUsd(stake)} <span className="text-base font-bold text-muted">{TOKEN_SYMBOL}</span>
         </div>
         <span className="num rounded-full bg-surface-2 px-2.5 py-1 text-xs font-bold">
-          {t.matches.quoteShort} {quote}
+          {t.matches.ifRight(fmtUsd(pot))}
         </span>
       </div>
     </div>

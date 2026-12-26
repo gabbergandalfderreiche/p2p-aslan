@@ -226,6 +226,8 @@ const PATTERNS: Record<Pattern, string[]> = {
 };
 type Pattern = "stripes" | "halves" | "hoops";
 
+export const CLUB_NAMES = Object.keys(CLUBS);
+
 /** "FC Basel 1893", "Basel" and "FC Basel" are the same club. */
 export const clubKey = (name: string) => {
   const words = name

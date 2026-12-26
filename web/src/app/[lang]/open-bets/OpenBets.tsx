@@ -9,7 +9,7 @@ import { LeagueFilter } from "@/components/LeagueFilter";
 import { TeamBadge } from "../match-bet/MatchBetParts";
 import { betEscrowAbi } from "@/generated/contracts";
 import { DEPLOYMENT, fmtUsd, Status, TOKEN_SYMBOL, type Bet } from "@/lib/bets";
-import { fmtQuote, freePicks, groupByLeague, quoteOf, Pick, useMatches } from "@/lib/matches";
+import { freePicks, groupByLeague, Pick, useMatches } from "@/lib/matches";
 import { newest, POLL, same, useOpenMatchBets } from "@/lib/openBets";
 import { fmtDate, useNow } from "@/lib/time";
 import { useT } from "@/i18n/client";
@@ -86,8 +86,7 @@ export function OpenBets() {
                           <div className="text-[11px] text-muted">{o.theyBet}</div>
                           <div className="font-bold">{pickLabel(bet.creatorPick, match.home, match.away)}</div>
                           <div className="num text-xs text-muted">
-                            {fmtUsd(bet.creatorStake)} {TOKEN_SYMBOL} · {mt.quoteShort}{" "}
-                            {fmtQuote(quoteOf(bet.creatorStake, bet.creatorStake + bet.takerStake), locale)}
+                            {mt.deal(fmtUsd(bet.creatorStake), fmtUsd(bet.creatorStake + bet.takerStake))}
                           </div>
                         </div>
                         <div className="rounded-xl border border-accent/60 p-2.5">
@@ -98,8 +97,7 @@ export function OpenBets() {
                               .join(` ${o.or} `)}
                           </div>
                           <div className="num text-xs text-muted">
-                            {fmtUsd(bet.takerStake)} {TOKEN_SYMBOL} · {mt.quoteShort}{" "}
-                            {fmtQuote(quoteOf(bet.takerStake, bet.creatorStake + bet.takerStake), locale)}
+                            {mt.deal(fmtUsd(bet.takerStake), fmtUsd(bet.creatorStake + bet.takerStake))}
                           </div>
                         </div>
                       </div>
