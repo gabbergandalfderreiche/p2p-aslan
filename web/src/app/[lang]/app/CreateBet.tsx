@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import { isAddress, parseEventLogs, zeroAddress, type Address } from "viem";
 import { useConnection } from "wagmi";
 import { getTransactionReceipt } from "wagmi/actions";
+import { ActionButton } from "@/components/motion/ActionButton";
 import { TxStatus } from "@/components/AppFrame";
 import { useConnectModal } from "@/components/ConnectModal";
 import { betEscrowAbi } from "@/generated/contracts";
 import { byteLength, DEPLOYMENT, MAX_CLAIM_BYTES, parseUsd, TOKEN_SYMBOL, useTokenBalance } from "@/lib/bets";
+import type { OwnDraft } from "@/lib/ownBet";
 import { fromLocalInput, toLocalInput, useNow } from "@/lib/time";
 import { refetchSoon } from "@/lib/tx";
 import { ensureAllowance, useSend } from "@/lib/useSend";
@@ -18,8 +20,8 @@ import { useT } from "@/i18n/client";
 const DAY = 86_400;
 const STAKES = ["5", "10", "25"];
 
-/** Form for a custom bet: claim, stake, optional opponent and arbiter, two deadlines. */
-export function CreateBet({ embedded = false }: { embedded?: boolean }) {
+/** Form for a custom bet: claim, stake, optional opponent and arbiter, two deadlines. `draft` comes from the bet field in the lobby. */
+export function CreateBet({ embedded = false, draft = null }: { embedded?: boolean; draft?: OwnDraft | null }) {
   const { t, path } = useT();
   const c = t.app.create;
   const router = useRouter();
@@ -29,13 +31,13 @@ export function CreateBet({ embedded = false }: { embedded?: boolean }) {
   const send = useSend(t);
   const balance = useTokenBalance(address);
 
-  const [claim, setClaim] = useState("");
-  const [stake, setStake] = useState("10");
+  const [claim, setClaim] = useState(draft?.claim ?? "");
+  const [stake, setStake] = useState(draft?.stake ?? "10");
   const [opponent, setOpponent] = useState("");
   const [arbiter, setArbiter] = useState("");
   // null = default relative to now, so the server render and the first client render agree.
-  const [joinByInput, setJoinBy] = useState<string | null>(null);
-  const [decideByInput, setDecideBy] = useState<string | null>(null);
+  const [joinByInput, setJoinBy] = useState<string | null>(draft ? toLocalInput(draft.joinBy) : null);
+  const [decideByInput, setDecideBy] = useState<string | null>(draft ? toLocalInput(draft.decideBy) : null);
 
   const joinByText = joinByInput ?? (now ? toLocalInput(now + 2 * DAY) : "");
   const decideByText = decideByInput ?? (now ? toLocalInput(now + 7 * DAY) : "");
@@ -158,9 +160,9 @@ export function CreateBet({ embedded = false }: { embedded?: boolean }) {
       {problem && <p className="mt-4 text-sm font-semibold text-bad">{problem}</p>}
 
       {address ? (
-        <button className="btn btn-primary mt-5 w-full" disabled={!canSubmit} onClick={submit}>
-          {send.busy ?? c.submit}
-        </button>
+        <ActionButton className="btn-primary mt-5 w-full" phase={send.phase} disabled={!canSubmit} onAct={submit}>
+          {c.submit}
+        </ActionButton>
       ) : (
         <button className="btn btn-primary mt-5 w-full" onClick={open}>
           {t.connect.login}

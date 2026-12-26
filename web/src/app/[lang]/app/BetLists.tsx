@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Handoff, Rows } from "@/components/motion/Handoff";
 import { zeroAddress, type Address } from "viem";
 import { useConnection, useReadContract, useReadContracts } from "wagmi";
 import { betEscrowAbi, matchBetsAbi } from "@/generated/contracts";
@@ -167,7 +168,7 @@ function List({
   items: Item[];
   more?: { href: string; label: string };
 }) {
-  const { t, path } = useT();
+  const { path } = useT();
   return (
     <section>
       <div className="flex items-end justify-between gap-3">
@@ -179,21 +180,24 @@ function List({
         )}
       </div>
       <div className="mt-3 space-y-3">
-        {loading && items.length === 0 && <p className="text-sm text-muted">{t.app.lists.loading}</p>}
-        {!loading && items.length === 0 && <p className="text-sm text-muted">{empty}</p>}
-        {items.map((x) => (
-          <Link key={x.key} href={path(x.href)} className="card block p-4 hover:border-accent">
-            <div className="flex items-center justify-between gap-3 text-xs font-semibold text-muted">
-              <span>{x.number}</span>
-              <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${TONES[x.tone]}`}>{x.status}</span>
-            </div>
-            <p className="mt-2 font-semibold">{x.title}</p>
-            <div className="mt-2 flex justify-between text-xs text-muted">
-              <span className="num">{x.stake}</span>
-              {x.role && <span className="font-bold text-accent-ink">{x.role}</span>}
-            </div>
-          </Link>
-        ))}
+        <Handoff ready={!loading || items.length > 0} skeleton={<Rows count={2} className="h-[6.5rem]" />}>
+          <div className="space-y-3">
+            {items.length === 0 && <p className="text-sm text-muted">{empty}</p>}
+            {items.map((x) => (
+              <Link key={x.key} href={path(x.href)} className="card block p-4 hover:border-accent">
+                <div className="flex items-center justify-between gap-3 text-xs font-semibold text-muted">
+                  <span>{x.number}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${TONES[x.tone]}`}>{x.status}</span>
+                </div>
+                <p className="mt-2 font-semibold">{x.title}</p>
+                <div className="mt-2 flex justify-between text-xs text-muted">
+                  <span className="num">{x.stake}</span>
+                  {x.role && <span className="font-bold text-accent-ink">{x.role}</span>}
+                </div>
+              </Link>
+            ))}
+          </div>
+        </Handoff>
       </div>
     </section>
   );

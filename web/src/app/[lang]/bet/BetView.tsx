@@ -29,6 +29,8 @@ import { fmtDate, useNow } from "@/lib/time";
 import { refetchSoon } from "@/lib/tx";
 import { ensureAllowance, useSend } from "@/lib/useSend";
 import { useStarterKit } from "@/lib/useStarterKit";
+import { ActionButton } from "@/components/motion/ActionButton";
+import { Rows } from "@/components/motion/Handoff";
 import { StarterKit } from "@/components/StarterKit";
 import { useT } from "@/i18n/client";
 
@@ -55,7 +57,7 @@ export function BetView() {
       {id === 0n || (bet && bet.status === Status.None) ? (
         <p className="card mt-4 p-6 text-muted">{t.bet.notFound}</p>
       ) : !bet ? (
-        <p className="mt-4 text-muted">{t.bet.loading}</p>
+        <div className="mt-4" role="status" aria-label={t.bet.loading}><Rows count={2} className="h-44" /></div>
       ) : (
         <Details id={id} bet={bet} isNew={params.get("new") === "1"} refetch={() => refetchSoon(query.refetch)} />
       )}
@@ -252,9 +254,9 @@ function Actions({
             <StarterKit kit={kit} need={bet.stake} />
           </div>
         )}
-        <button className="btn btn-primary w-full" disabled={busy || needsSetup} onClick={join}>
-          {send.busy ?? b.join(fmtUsd(bet.stake))}
-        </button>
+        <ActionButton className="btn-primary w-full" phase={send.phase} disabled={busy || needsSetup} onAct={join}>
+          {b.join(fmtUsd(bet.stake))}
+        </ActionButton>
         {notEnough && !kit.canClaim && !kit.needsGas && (
           <p className="mt-2 text-sm font-semibold text-bad">{t.app.create.tooMuch}</p>
         )}
@@ -265,17 +267,17 @@ function Actions({
       <>
         <h2 className="font-display text-xl font-extrabold">{b.reportTitle}</h2>
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
-          <button className="btn btn-good" disabled={busy} onClick={() => report(won)}>
+          <ActionButton hold className="btn-good" phase={send.phase} disabled={busy} onAct={() => report(won)}>
             {b.iWon}
-          </button>
-          <button className="btn btn-bad" disabled={busy} onClick={() => report(lost)}>
+          </ActionButton>
+          <ActionButton hold className="btn-bad" phase={send.phase} disabled={busy} onAct={() => report(lost)}>
             {b.iLost}
-          </button>
-          <button className="btn btn-ghost" disabled={busy} onClick={() => report(Outcome.Draw)}>
+          </ActionButton>
+          <ActionButton hold className="btn-ghost" phase={send.phase} disabled={busy} onAct={() => report(Outcome.Draw)}>
             {b.draw}
-          </button>
+          </ActionButton>
         </div>
-        <p className="mt-2 text-xs text-muted">{send.busy ?? b.reportWarn}</p>
+        <p className="mt-2 text-xs text-muted">{b.reportWarn}</p>
       </>
     );
   } else if (can.arbitrate) {
@@ -283,26 +285,26 @@ function Actions({
       <>
         <h2 className="font-display text-xl font-extrabold">{b.arbitrateTitle}</h2>
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
-          <button className="btn btn-primary" disabled={busy} onClick={() => arbitrate(Outcome.Creator)}>
+          <ActionButton hold className="btn-primary" phase={send.phase} disabled={busy} onAct={() => arbitrate(Outcome.Creator)}>
             {b.creatorWins}
-          </button>
-          <button className="btn btn-primary" disabled={busy} onClick={() => arbitrate(Outcome.Taker)}>
+          </ActionButton>
+          <ActionButton hold className="btn-primary" phase={send.phase} disabled={busy} onAct={() => arbitrate(Outcome.Taker)}>
             {b.takerWins}
-          </button>
-          <button className="btn btn-ghost" disabled={busy} onClick={() => arbitrate(Outcome.Draw)}>
+          </ActionButton>
+          <ActionButton hold className="btn-ghost" phase={send.phase} disabled={busy} onAct={() => arbitrate(Outcome.Draw)}>
             {b.draw}
-          </button>
+          </ActionButton>
         </div>
-        <p className="mt-2 text-xs text-muted">{send.busy ?? b.arbitrateUntil(fmtDate(can.arbiterUntil, locale))}</p>
+        <p className="mt-2 text-xs text-muted">{b.arbitrateUntil(fmtDate(can.arbiterUntil, locale))}</p>
       </>
     );
   } else if (can.finalize) {
     body = (
       <>
         <p className="mb-3 text-sm text-muted">{b.finalizeHint}</p>
-        <button className="btn btn-primary w-full" disabled={busy} onClick={finalize}>
-          {send.busy ?? b.finalize}
-        </button>
+        <ActionButton className="btn-primary w-full" phase={send.phase} disabled={busy} onAct={finalize}>
+          {b.finalize}
+        </ActionButton>
       </>
     );
   } else if (bet.status === Status.Active && can.myReport !== Outcome.None) {
@@ -313,9 +315,9 @@ function Actions({
 
   // Calling off is offered next to other actions, never instead of them.
   const cancelButton = can.cancel && (
-    <button className="btn btn-ghost mt-3 w-full !py-2 text-sm" disabled={busy} onClick={cancel}>
-      {send.busy && send.busy === b.cancelling ? b.cancelling : role === "creator" ? b.cancel : b.refundCreator}
-    </button>
+    <ActionButton hold className="btn-ghost mt-3 w-full !py-2 text-sm" phase={send.phase} disabled={busy} onAct={cancel}>
+      {role === "creator" ? b.cancel : b.refundCreator}
+    </ActionButton>
   );
 
   if (!body && !cancelButton && !send.error && !send.hash) return null;

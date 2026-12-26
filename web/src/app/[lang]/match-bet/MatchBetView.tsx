@@ -33,6 +33,8 @@ import { fmtDate, useNow } from "@/lib/time";
 import { refetchSoon } from "@/lib/tx";
 import { ensureAllowance, useSend } from "@/lib/useSend";
 import { useStarterKit } from "@/lib/useStarterKit";
+import { ActionButton } from "@/components/motion/ActionButton";
+import { Rows } from "@/components/motion/Handoff";
 import { StarterKit } from "@/components/StarterKit";
 import { UmaInfo } from "@/components/UmaInfo";
 import { useT } from "@/i18n/client";
@@ -68,7 +70,7 @@ export function MatchBetView() {
       {!MATCH_BETS || id === 0n || (bet && bet.status === MatchStatus.None) ? (
         <p className="card mt-4 p-6 text-muted">{t.bet.notFound}</p>
       ) : !bet || !match ? (
-        <p className="mt-4 text-muted">{t.bet.loading}</p>
+        <div className="mt-4" role="status" aria-label={t.bet.loading}><Rows count={2} className="h-44" /></div>
       ) : (
         <Details id={id} bet={bet} match={match} isNew={params.get("new") === "1"} refetch={refetch} />
       )}
@@ -348,13 +350,12 @@ function Actions({
         <div className="text-sm font-bold">{mt.yourChoice(fmtUsd(bet.takerStake))}</div>
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
           {freePicks(bet.creatorPick).map((p) => (
-            <button key={p} className="btn btn-primary" disabled={busy || needsSetup} onClick={() => join(p)}>
+            <ActionButton key={p} className="btn-primary" phase={send.phase} disabled={busy || needsSetup} onAct={() => join(p)}>
               <span className="rounded-md bg-black/15 px-1.5 py-0.5 text-xs">{PICK_SIGN[p]}</span>
               {pickLabel(p)}
-            </button>
+            </ActionButton>
           ))}
         </div>
-        {send.busy && <p className="mt-2 text-sm text-muted">{send.busy}</p>}
         {notEnough && !kit.canClaim && !kit.needsGas && (
           <p className="mt-2 text-sm font-semibold text-bad">{t.app.create.tooMuch}</p>
         )}
@@ -368,23 +369,23 @@ function Actions({
     body = (
       <>
         <p className="mb-3 text-sm text-muted">{mt.settleHint}</p>
-        <button className="btn btn-good w-full" disabled={busy} onClick={settle}>
-          {send.busy ?? mt.settle}
-        </button>
+        <ActionButton className="btn-good w-full" phase={send.phase} disabled={busy} onAct={settle}>
+          {mt.settle}
+        </ActionButton>
       </>
     );
   } else if (canConfirm && address) {
     body = (
-      <button className="btn btn-ghost w-full" disabled={busy} onClick={confirm}>
-        {send.busy ?? mt.confirm}
-      </button>
+      <ActionButton className="btn-ghost w-full" phase={send.phase} disabled={busy} onAct={confirm}>
+        {mt.confirm}
+      </ActionButton>
     );
   }
 
   const cancelButton = canCancel && address && (
-    <button className="btn btn-ghost mt-3 w-full !py-2 text-sm" disabled={busy} onClick={cancel}>
-      {send.busy === t.bet.cancelling ? t.bet.cancelling : isCreator ? t.bet.cancel : t.bet.refundCreator}
-    </button>
+    <ActionButton hold className="btn-ghost mt-3 w-full !py-2 text-sm" phase={send.phase} disabled={busy} onAct={cancel}>
+      {isCreator ? t.bet.cancel : t.bet.refundCreator}
+    </ActionButton>
   );
 
   if (!body && !cancelButton && !send.error && !send.hash) return null;

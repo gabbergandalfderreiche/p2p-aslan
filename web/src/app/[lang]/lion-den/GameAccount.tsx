@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { erc20Abi, type Address } from "viem";
+import { ActionButton } from "@/components/motion/ActionButton";
 import { StarterKit } from "@/components/StarterKit";
 import { DEPLOYMENT, fmtUsd, parseUsd, TOKEN_SYMBOL, useTokenBalance } from "@/lib/bets";
 import { txUrl } from "@/lib/network";
@@ -115,9 +116,9 @@ export function GameAccount({ account }: { account: ReturnType<typeof useDenAcco
             <span className="text-sm text-muted">{TOKEN_SYMBOL}</span>
           </div>
           <div className="mt-2 grid grid-cols-2 gap-2">
-            <button className="btn btn-primary !py-2 text-sm" disabled={Boolean(send.busy) || !house?.house} onClick={() => moveIn(true)}>
-              {send.busy ?? g.deposit}
-            </button>
+            <ActionButton className="btn-primary !py-2 text-sm" phase={send.phase} disabled={Boolean(send.busy) || !house?.house} onAct={() => moveIn(true)}>
+              {g.deposit}
+            </ActionButton>
             <button className="btn btn-ghost !py-2 text-sm" disabled={busy} onClick={withdraw}>
               {g.withdraw}
             </button>

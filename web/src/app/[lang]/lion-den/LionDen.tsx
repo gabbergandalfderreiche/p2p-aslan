@@ -162,7 +162,7 @@ export function LionDen() {
         <Link href={path("/oracle")} title={t.oracle.title} className="group ml-auto flex items-center gap-2">
           <span className="hidden text-xs font-bold text-muted group-hover:text-ink sm:inline">{t.oracle.title} →</span>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/owl-funny.png" alt={t.oracle.title} className="lion-bounce h-14 w-auto sm:h-16" draggable={false} />
+          <img src="/owl-noble.webp" alt={t.oracle.title} className="lion-bounce h-14 w-auto sm:h-16" draggable={false} />
         </Link>
         <p className="w-full max-w-2xl text-sm text-muted">{g.lead}</p>
       </header>

@@ -105,6 +105,7 @@ export function useStarterKit(address?: Address) {
     start,
     done,
     busy: gasBusy ? w.gasBusy : send.busy,
+    phase: gasBusy ? ({ kind: "chain", label: w.gasBusy } as const) : send.phase,
     error: gasError ?? send.error,
     gasFailed: Boolean(gasError),
     hash: send.hash,

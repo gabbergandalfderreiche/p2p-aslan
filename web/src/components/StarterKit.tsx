@@ -2,6 +2,7 @@
 
 import type { useStarterKit } from "@/lib/useStarterKit";
 import { ETH_FAUCET } from "@/lib/network";
+import { ActionButton } from "./motion/ActionButton";
 import { PhantomHelpLink } from "./PhantomHelp";
 import { fmtDate } from "@/lib/time";
 import { useT } from "@/i18n/client";
@@ -26,9 +27,9 @@ export function StarterKit({ kit, need }: { kit: ReturnType<typeof useStarterKit
       <p className="mt-1 text-sm text-muted">
         {kit.needsGas && offersTokens ? w.kitBoth : kit.needsGas ? w.kitGas : w.kitTokens}
       </p>
-      <button className="btn btn-primary mt-3 w-full" disabled={Boolean(kit.busy)} onClick={kit.start}>
-        {kit.busy ?? w.kitButton}
-      </button>
+      <ActionButton className="btn-primary mt-3 w-full" phase={kit.phase} disabled={Boolean(kit.busy)} onAct={kit.start}>
+        {w.kitButton}
+      </ActionButton>
       <PhantomHelpLink className="mt-2 text-muted" />
       {kit.error && (
         <p className="mt-2 text-xs text-muted">

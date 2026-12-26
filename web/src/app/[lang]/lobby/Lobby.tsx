@@ -1,23 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { TeamBadge } from "../match-bet/MatchBetParts";
+import { Handoff } from "@/components/motion/Handoff";
 import { LeagueFilter } from "@/components/LeagueFilter";
 import type { Idea, Listed } from "@/lib/assistant";
 import { fmtQuote, leaguesOf, Pick, PICK_SIGN, PICKS, Result, useMatches, type PickValue } from "@/lib/matches";
-import { buildModel, fairQuote, type FormMark, type Model } from "@/lib/model";
+import { stageColours } from "@/lib/clubColours";
+import { buildModel, fairQuote, type Model } from "@/lib/model";
 import { useOpenMatchBets } from "@/lib/openBets";
 import { useNow } from "@/lib/time";
 import { useT } from "@/i18n/client";
 import { Ask } from "./Ask";
+import { Form } from "./Form";
 import { Slip, type Draft } from "./Slip";
+import { TopMatches } from "./TopMatches";
 
 const CLOSE_BEFORE_KICKOFF = 60; // seconds; a transaction sent later would likely land after kickoff
 const FEATURED_WITHIN = 4 * 86_400;
+const FEATURED = 5;
 
-/** The betting lobby: ask bar, top match, all matches with suggested odds, and the slip next to them. */
-export function Lobby() {
+/** The betting lobby: ask bar, top matches, the two games, all matches with suggested odds, and the slip next to them. */
+export function Lobby({ games }: { games: ReactNode }) {
   const { t, locale, path } = useT();
   const l = t.lobby;
   const now = useNow();
@@ -41,7 +46,8 @@ export function Lobby() {
   const strength = (m: Listed) => model.rating(m.home) + model.rating(m.away);
   const featured = upcoming
     .filter((m) => m.kickoff < now + FEATURED_WITHIN)
-    .reduce<Listed | null>((best, m) => (!best || strength(m) > strength(best) ? m : best), null);
+    .sort((a, b) => strength(b) - strength(a))
+    .slice(0, FEATURED);
   const days = groupByDay(shown);
   const loading = isLoading || now === 0;
 
@@ -73,39 +79,18 @@ export function Lobby() {
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
       <div className="min-w-0 space-y-5">
-        <Ask matches={upcoming} model={model} onIdea={onIdea} />
+        <Ask matches={upcoming} model={model} now={now} onIdea={onIdea} />
 
-        {loading ? (
-          <div className="skeleton h-72" />
-        ) : (
-          featured && (
-            <section className="stadium flex flex-col px-4 pb-5 pt-4 sm:min-h-[25rem] sm:px-6">
-              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-sm sm:justify-center">
-                <h2 className="font-bold" title={l.featuredWhy}>
-                  {l.featured} <span className="font-normal opacity-70">{featured.competition}</span>
-                </h2>
-                <span className="num opacity-80">{l.startsIn(until(featured.kickoff - now))}</span>
-              </div>
-              <div className="my-6 grid flex-1 grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-5">
-                <Side name={featured.home} model={model} />
-                <span className="font-display text-xl font-extrabold opacity-60 sm:text-3xl">vs</span>
-                <Side name={featured.away} model={model} />
-              </div>
-              {odds(featured, true)}
-            </section>
-          )
-        )}
+        <Handoff ready={!loading} skeleton={<div className="skeleton h-[23.5rem] sm:h-[27rem]" />}>
+          {featured.length > 0 && <TopMatches matches={featured} model={model} now={now} hold={active !== null} odds={(m) => odds(m, true)} />}
+        </Handoff>
+
+        {games}
 
         <section aria-label={l.allMatches}>
           <LeagueFilter leagues={leagues} counts={counts} value={league} onChange={setLeague} />
-          {loading && (
-            <div className="space-y-2">
-              {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="skeleton h-20" />
-              ))}
-            </div>
-          )}
-          {!loading && shown.length === 0 && <p className="card p-5 text-muted">{l.noMatches}</p>}
+          <Handoff ready={!loading} skeleton={<ListSkeleton />}>
+          {shown.length === 0 && <p className="card p-5 text-muted">{l.noMatches}</p>}
           <div className="space-y-6">
             {days.map(({ day, items }) => (
               <div key={day}>
@@ -113,8 +98,9 @@ export function Lobby() {
                 <ul className="card divide-y divide-line overflow-hidden">
                   {items.map((m) => {
                     const offers = open.filter((o) => o.match.id === m.id && !o.mine);
+                    const [home, away] = stageColours(m.home, m.away);
                     return (
-                      <li key={String(m.id)} className="grid gap-3 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_17rem] sm:items-center sm:px-4">
+                      <li key={String(m.id)} style={{ "--home": home, "--away": away } as CSSProperties} className="match-row grid gap-3 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_17rem] sm:items-center sm:px-4">
                         <div className="flex items-center gap-3">
                           <span className="num w-11 shrink-0 text-sm text-muted">{clock(m.kickoff, locale)}</span>
                           <div className="min-w-0 flex-1 space-y-1">
@@ -143,6 +129,7 @@ export function Lobby() {
               </div>
             ))}
           </div>
+          </Handoff>
           {!loading && shown.length > 0 && model.trained > 0 && (
             <details className="mt-3 text-sm text-muted">
               <summary className="cursor-pointer hover:text-ink">{l.quotesNote(model.trained)}</summary>
@@ -194,8 +181,22 @@ export function Lobby() {
   );
 }
 
+/** Same shape as a day with matches, so nothing jumps when they arrive. */
+function ListSkeleton() {
+  return (
+    <div>
+      <div className="skeleton mb-2 h-7 w-28 !rounded-lg" />
+      <div className="space-y-px overflow-hidden rounded-[14px]">
+        {[0, 1, 2, 3, 4].map((i) => (
+          <div key={i} className="skeleton h-[8.5rem] !rounded-none sm:h-[5.8rem]" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Bet slip as a sheet from below, on phones and tablets. */
-function Sheet({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+function Sheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
   const { t } = useT();
   const s = t.lobby.slip;
   useEffect(() => {
@@ -240,6 +241,8 @@ function Odds({
   const { t, locale } = useT();
   const mt = t.matches;
   const p = model.probs(match.home, match.away);
+  const [home, away] = stageColours(match.home, match.away);
+  const tone = { [Pick.Home]: home, [Pick.Draw]: "var(--muted)", [Pick.Away]: away } as Record<number, string>;
   return (
     <div className="grid grid-cols-3 gap-2">
       {PICKS.map((pick) => {
@@ -255,7 +258,7 @@ function Odds({
             title={name}
             onClick={() => onPick(pick)}
             className={`odd px-2.5 text-left ${big ? "py-2.5 text-ink" : "py-1.5"}`}
-            style={{ "--p": p[pick] } as React.CSSProperties}
+            style={{ "--p": p[pick], "--tone": tone[pick] } as CSSProperties}
           >
             <span className="flex justify-between text-xs opacity-75">
               <span className="font-bold">{PICK_SIGN[pick]}</span>
@@ -266,33 +269,6 @@ function Odds({
         );
       })}
     </div>
-  );
-}
-
-function Side({ name, model }: { name: string; model: Model }) {
-  return (
-    <div className="flex min-w-0 flex-col items-center gap-2 text-center">
-      <TeamBadge name={name} size={62} />
-      <span className="font-display text-2xl font-extrabold uppercase leading-none sm:text-4xl">{name}</span>
-      <Form team={name} model={model} />
-    </div>
-  );
-}
-
-const MARK: Record<FormMark, string> = { W: "bg-good", D: "bg-muted", L: "bg-bad" };
-
-/** Last five results as small bars: tall = win, middle = draw, short = loss. */
-function Form({ team, model, className = "" }: { team: string; model: Model; className?: string }) {
-  const { t } = useT();
-  const form = model.form(team);
-  if (form.length === 0) return null;
-  const text = t.lobby.formOf(team, form.map((f) => t.lobby.formMarks[f]).join(" "));
-  return (
-    <span role="img" aria-label={text} title={text} className={`flex h-3.5 shrink-0 items-end gap-[3px] ${className}`}>
-      {form.map((f, i) => (
-        <span key={i} className={`w-[5px] rounded-sm ${MARK[f]} ${f === "W" ? "h-full" : f === "D" ? "h-2" : "h-1"}`} />
-      ))}
-    </span>
   );
 }
 
@@ -317,10 +293,3 @@ function dayName(day: number, now: number, locale: string, l: { today: string; t
 
 const clock = (sec: number, locale: string) =>
   new Date(sec * 1000).toLocaleTimeString(locale === "de" ? "de-CH" : "en-GB", { hour: "2-digit", minute: "2-digit" });
-
-function until(sec: number) {
-  const d = Math.floor(sec / 86_400);
-  const h = Math.floor((sec % 86_400) / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  return d > 0 ? `${d} d ${h} h` : h > 0 ? `${h} h ${m} min` : `${m} min`;
-}

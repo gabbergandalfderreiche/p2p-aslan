@@ -6,6 +6,8 @@ import { useConnection } from "wagmi";
 import { TxStatus } from "@/components/AppFrame";
 import { useBetaConfirm } from "@/components/BetaGate";
 import { useConnectModal } from "@/components/ConnectModal";
+import { ActionButton } from "@/components/motion/ActionButton";
+import { Pill } from "@/components/motion/Pill";
 import { StarterKit } from "@/components/StarterKit";
 import { fmtUsd, parseUsd, TOKEN_SYMBOL, useTokenBalance } from "@/lib/bets";
 import type { Listed } from "@/lib/assistant";
@@ -76,8 +78,9 @@ export function Slip({
   async function submit() {
     if (!confirmBeta()) return;
     if (!address) return open();
-    await bet.create(match.id, pick, mine, quote, opp ? (opp as Address) : undefined);
+    const ok = await bet.create(match.id, pick, mine, quote, opp ? (opp as Address) : undefined);
     refetchSoon(balance.refetch);
+    if (ok) onClear(); // the page stays in memory; don't offer the same bet again on the way back
   }
 
   return (
@@ -130,15 +133,16 @@ export function Slip({
           </div>
         </div>
       </div>
-      <div className="mt-2 grid grid-cols-4 gap-2">
+      <div data-glide className="mt-2 grid grid-cols-4 gap-2">
         {STAKES.map((x) => (
           <button
             key={x}
             type="button"
             aria-pressed={stake === x}
             onClick={() => onChange({ ...draft, stake: x })}
-            className={`num rounded-lg border py-1.5 text-sm font-bold ${stake === x ? "border-accent text-accent-ink" : "border-line text-muted hover:text-ink"}`}
+            className={`num relative isolate rounded-lg border border-line py-1.5 text-sm font-bold ${stake === x ? "text-accent-ink" : "text-muted hover:text-ink"}`}
           >
+            {stake === x && <Pill className="-inset-px rounded-lg border border-accent bg-accent/15" />}
             {x}
           </button>
         ))}
@@ -195,13 +199,14 @@ export function Slip({
         </div>
       )}
       {problem && <p className="mt-3 text-sm font-semibold text-bad">{problem}</p>}
-      <button
-        className="btn btn-primary mt-4 w-full text-base"
+      <ActionButton
+        className="btn-primary mt-4 w-full text-base"
+        phase={bet.phase}
         disabled={Boolean(bet.busy) || (Boolean(address) && (mine === 0n || theirs === 0n || Boolean(problem)))}
-        onClick={submit}
+        onAct={submit}
       >
-        {bet.busy ?? (address ? s.submit : t.connect.login)}
-      </button>
+        {address ? s.submit : t.connect.login}
+      </ActionButton>
       <p className="mt-2 text-center text-xs text-muted">{s.after}</p>
       <TxStatus error={bet.error} hash={null} />
       <details className="mt-3 text-sm">

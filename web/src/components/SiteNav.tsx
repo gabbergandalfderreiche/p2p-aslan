@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { Pill } from "./motion/Pill";
 import { useT } from "@/i18n/client";
 
 const icon = (d: ReactNode) => (
@@ -36,14 +37,15 @@ function useItems() {
 export function TopNav() {
   const { t } = useT();
   return (
-    <nav aria-label={t.lobby.nav.main} className="hidden items-center gap-1 md:flex">
+    <nav aria-label={t.lobby.nav.main} data-glide className="hidden items-center gap-1 md:flex">
       {useItems().map((x) => (
         <Link
           key={x.href}
           href={x.href}
           aria-current={x.active ? "page" : undefined}
-          className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold ${x.active ? "bg-surface-2 text-ink" : "text-muted hover:text-ink"}`}
+          className={`relative isolate whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold ${x.active ? "text-ink" : "text-muted hover:text-ink"}`}
         >
+          {x.active && <Pill keep="top" className="inset-0 rounded-lg bg-surface-2" />}
           {x.label}
         </Link>
       ))}
@@ -55,14 +57,15 @@ export function TopNav() {
 export function BottomNav() {
   const { t } = useT();
   return (
-    <nav aria-label={t.lobby.nav.main} className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
+    <nav aria-label={t.lobby.nav.main} data-glide className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
       {useItems().map((x) => (
         <Link
           key={x.href}
           href={x.href}
           aria-current={x.active ? "page" : undefined}
-          className={`flex min-w-0 flex-col items-center gap-1 px-0.5 py-2 text-[11px] font-semibold ${x.active ? "text-accent-ink" : "text-muted"}`}
+          className={`relative isolate flex min-w-0 flex-col items-center gap-1 px-0.5 py-2 text-[11px] font-semibold ${x.active ? "text-accent-ink" : "text-muted"}`}
         >
+          {x.active && <Pill keep="bottom" className="inset-x-2 inset-y-1 rounded-xl bg-accent/15" />}
           {x.icon}
           <span className="max-w-full truncate">{x.short}</span>
         </Link>

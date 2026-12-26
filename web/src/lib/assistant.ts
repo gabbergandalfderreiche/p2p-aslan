@@ -1,10 +1,18 @@
 import { MAX_QUOTE, MIN_QUOTE, Pick, type Match, type PickValue } from "./matches";
-import type { Model } from "./model";
+import { fairQuote, type Model } from "./model";
 
 export type Listed = Match & { id: bigint };
-export type Idea = { match: Listed; pick: PickValue; stake?: string; quote?: number; why: "text" | "safe" | "outsider" };
+export type Idea = {
+  match: Listed;
+  pick: PickValue;
+  /** False when only a team was named, so the outcome is a guess and worth asking about. */
+  sure: boolean;
+  stake?: string;
+  quote?: number;
+  why: "text" | "safe" | "outsider" | "goal";
+};
 
-const plain = (s: string) =>
+export const plain = (s: string) =>
   s
     .toLowerCase()
     .replace(/ß/g, "ss")
@@ -45,6 +53,25 @@ export function readBet(input: string, matches: Listed[], model: Model): Idea | 
   for (const [from, to] of NICKNAMES) text = text.replace(from, to);
   if (text.trim().length < 3 || matches.length === 0) return null;
 
+  // Goals, cards or a whole "I bet that …" sentence are more than 1 / X / 2: that is a bet of its own.
+  if (/\b(dass|that)\b.*\b\w+/.test(text) && !matches.some((m) => mention(text, m.home).score + mention(text, m.away).score > 0)) return null;
+  if (/\b(tore?n?|goals?|schiess\w*|scores?|karten?|cards?|elfmeter|penalt\w*|ecken|corners?|halbzeit|half ?time|mehr als|weniger als|more than|less than|over|under)\b/.test(text)) return null;
+
+  // "Aus 10 mach 30": look for the outcome whose fair quote comes closest.
+  const goal = text.match(/(?:aus|turn|from)\s+(\d+(?:[.,]\d+)?)\D{1,20}?(\d+(?:[.,]\d+)?)/);
+  if (goal) {
+    const [from, to] = [goal[1], goal[2]].map((n) => Number(n.replace(",", ".")));
+    const want = Math.round((to / from) * 100);
+    if (from > 0 && want >= MIN_QUOTE && want <= MAX_QUOTE) {
+      const options = matches.flatMap((match) => {
+        const p = model.probs(match.home, match.away);
+        return ([Pick.Home, Pick.Away] as const).map((pick) => ({ match, pick, off: Math.abs(fairQuote(p, pick) - want) }));
+      });
+      options.sort((a, b) => a.off - b.off || a.match.kickoff - b.match.kickoff);
+      return { match: options[0].match, pick: options[0].pick, sure: true, stake: String(from), quote: want, why: "goal" };
+    }
+  }
+
   let quote: number | undefined;
   text = text.replace(/(?:quote|odds?|kurs|@)\s*(?:von|of|at)?\s*(\d+(?:[.,]\d+)?)/, (_, n: string) => {
     const q = Math.round(Number(n.replace(",", ".")) * 100);
@@ -69,15 +96,16 @@ export function readBet(input: string, matches: Listed[], model: Model): Idea | 
       return ([Pick.Home, Pick.Away] as const).map((pick) => ({ match, pick, p: p[pick] }));
     });
     sides.sort((a, b) => (wild ? a.p - b.p : b.p - a.p));
-    return { match: sides[0].match, pick: sides[0].pick, stake, quote, why: wild ? "outsider" : "safe" };
+    return { match: sides[0].match, pick: sides[0].pick, sure: true, stake, quote, why: wild ? "outsider" : "safe" };
   }
 
   const { match, home, away } = found;
-  // The team named first is the tip ("Arsenal gegen Chelsea"); a draw word beats both.
-  const pick = /unentschieden|remis|\bdraw\b|\btie\b/.test(text)
-    ? Pick.Draw
-    : home.score && (!away.score || home.at < away.at)
-      ? Pick.Home
-      : Pick.Away;
-  return { match, pick, stake, quote, why: "text" };
+  // The team named first is the tip ("Arsenal gegen Chelsea"), "loses" turns it round, a draw word beats both.
+  const first = home.score && (!away.score || home.at < away.at) ? Pick.Home : Pick.Away;
+  const draw = /unentschieden|remis|\bdraws?\b|\btie\b/.test(text);
+  const not = /\b(nicht|kein\w*|not|never|wont|doesn ?t|won ?t)\b/.test(text);
+  const loses = /\b(verlier\w*|loses?|losing)\b/.test(text);
+  const wins = /\b(gewinn\w*|sieg\w*|schlagt|schlag|wins?|beats?|auf|on)\b/.test(text);
+  const pick = draw ? Pick.Draw : loses ? (first === Pick.Home ? Pick.Away : Pick.Home) : first;
+  return { match, pick, sure: !not && (draw || loses || wins), stake, quote, why: "text" };
 }

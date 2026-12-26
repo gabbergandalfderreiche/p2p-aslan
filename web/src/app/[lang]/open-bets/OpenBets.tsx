@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { zeroAddress } from "viem";
 import { useConnection, useReadContract, useReadContracts } from "wagmi";
+import { Handoff, Rows } from "@/components/motion/Handoff";
 import { LeagueFilter } from "@/components/LeagueFilter";
 import { TeamBadge } from "../match-bet/MatchBetParts";
 import { betEscrowAbi } from "@/generated/contracts";
@@ -61,8 +62,8 @@ export function OpenBets() {
         <div className="mt-3">
           <LeagueFilter leagues={groups.map((g) => g.league)} counts={counts} value={league} onChange={setLeague} />
         </div>
-        {loading && football.length === 0 && <p className="mt-3 text-sm text-muted">{t.app.lists.loading}</p>}
-        {!loading && football.length === 0 && <p className="mt-3 text-sm text-muted">{o.empty}</p>}
+        <Handoff ready={!loading || football.length > 0} skeleton={<Rows count={1} className="mt-3 h-52 md:w-[calc(50%-0.375rem)]" />}>
+        {football.length === 0 && <p className="mt-3 text-sm text-muted">{o.empty}</p>}
         <div className="mt-3 space-y-6">
           {shown.map((g) => (
             <div key={g.league}>
@@ -113,6 +114,7 @@ export function OpenBets() {
             </div>
           ))}
         </div>
+        </Handoff>
       </section>
 
       {custom.length > 0 && (

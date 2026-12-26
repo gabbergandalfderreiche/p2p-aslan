@@ -3,6 +3,7 @@
 import { useConnection } from "wagmi";
 import { TxStatus } from "@/components/AppFrame";
 import { useConnectModal } from "@/components/ConnectModal";
+import { ActionButton } from "@/components/motion/ActionButton";
 import { StarterKit } from "@/components/StarterKit";
 import { fmtUsd, TOKEN_SYMBOL } from "@/lib/bets";
 import { fmtDate } from "@/lib/time";
@@ -40,9 +41,9 @@ export function WalletCard() {
             </div>
           ) : (
             <>
-              <button className="btn btn-ghost mt-4 w-full" disabled={!kit.canClaim || Boolean(kit.busy)} onClick={kit.start}>
-                {kit.busy ?? w.faucet}
-              </button>
+              <ActionButton className="btn-ghost mt-4 w-full" phase={kit.phase} disabled={!kit.canClaim || Boolean(kit.busy)} onAct={kit.start}>
+                {w.faucet}
+              </ActionButton>
               {!kit.canClaim && kit.nextClaim > 0 && (
                 <p className="mt-2 text-xs text-muted">{w.faucetWait(fmtDate(kit.nextClaim, locale))}</p>
               )}

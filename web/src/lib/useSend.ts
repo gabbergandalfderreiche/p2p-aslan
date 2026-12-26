@@ -9,6 +9,13 @@ import { confirm } from "./tx";
 import { ensureChain, wagmiConfig } from "./wagmi";
 import type { Dictionary } from "@/i18n";
 
+/** What the pressed button shows: getting ready, waiting for the wallet, for the network, or the outcome. */
+export type Phase = { kind: "prep" | "wallet" | "chain" | "done" | "failed"; label: string };
+
+const SHOW_DONE_MS = 900;
+const SHOW_FAILED_MS = 1400;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 type Write = ReturnType<typeof useAttributedWrite>["mutateAsync"];
 
 /**
@@ -28,37 +35,53 @@ export function errorText(e: unknown, t: Dictionary) {
 
 /**
  * Runs one user action (one or more transactions) with a busy label per step, error text and the
- * last transaction hash. `step` signs, waits for the block and throws if it reverted.
+ * last transaction hash. `step` signs, waits for the block and throws if it reverted. `run` returns
+ * once the button has shown the outcome; `hold` = false skips that wait after a success.
  */
 export function useSend(t: Dictionary) {
   const write = useAttributedWrite();
   const [busy, setBusy] = useState<string | null>(null);
+  const [phase, setPhase] = useState<Phase | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hash, setHash] = useState<Hash | null>(null);
 
   async function run(
     action: (step: (label: string, tx: (w: Write) => Promise<Hash>) => Promise<Hash>) => Promise<void>,
+    hold = true,
   ) {
     setError(null);
     setHash(null);
+    setBusy(t.motion.prep);
+    setPhase({ kind: "prep", label: t.motion.prep });
     try {
       await ensureChain();
       await action(async (label, tx) => {
         setBusy(label);
-        const h = await confirm(await tx(write.mutateAsync));
+        setPhase({ kind: "wallet", label: t.motion.wallet });
+        const sent = await tx(write.mutateAsync);
+        setPhase({ kind: "chain", label });
+        const h = await confirm(sent);
         setHash(h);
         return h;
       });
+      if (hold) {
+        setPhase({ kind: "done", label: t.motion.done });
+        await sleep(SHOW_DONE_MS);
+      }
       return true;
     } catch (e) {
-      setError(errorText(e, t));
+      const text = errorText(e, t);
+      setError(text);
+      setPhase({ kind: "failed", label: text === t.app.cancelled ? t.motion.cancelled : t.motion.failed });
+      await sleep(SHOW_FAILED_MS);
       return false;
     } finally {
       setBusy(null);
+      setPhase(null);
     }
   }
 
-  return { run, busy, error, hash };
+  return { run, busy, phase, error, hash };
 }
 
 /** Approves `spender` (one of our contracts) for `amount` test dollars unless the allowance already covers it. */

@@ -37,5 +37,5 @@ export function useCreateMatchBet() {
     return ok;
   }
 
-  return { create, busy: send.busy, error: send.error };
+  return { create, busy: send.busy, phase: send.phase, error: send.error };
 }
