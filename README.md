@@ -13,7 +13,7 @@ apply in the EU, so the deploy script refuses to run on mainnet.
 | Folder | What |
 |---|---|
 | `contracts/` | Foundry project: `MatchBets.sol` (football bets via UMA), `BetEscrow.sol` (custom bets), `TestDollar.sol` (play money with a daily faucet), deploy script, tests |
-| `keeper/` | Result bot: lists matches from football-data.org, reports results to UMA, pays out bets (GitHub Action every 15 min) |
+| `keeper/` | Result bot: lists matches from football-data.org, reports results to UMA, pays out bets (GitHub Action, checks every 5 min while matches are due) |
 | `web/` | Next.js 16 app (de/en), wagmi + viem, Base Account / browser wallet / WalletConnect |
 | `brand-inbox/` | Handoffs from the marketing chat (not committed) |
 

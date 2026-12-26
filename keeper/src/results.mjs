@@ -19,6 +19,8 @@
 //   DAYS_AHEAD           how far ahead to list matches (default 7, max 10)
 //   RESULT_OVERRIDE      local testing only: "matchId:HOME|DRAW|AWAY|VOID,..." instead of the API
 //   DRY_RUN=1            check and log only, never send
+//   LOOP_MINUTES         keep checking for this long while matches are due (default 0: one round).
+//                        GitHub starts scheduled runs hours late, so one run covers a whole match day.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -62,6 +64,9 @@ const SUSPENDED_GRACE = 24 * 3600; // a suspended match may resume the same day
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const env = process.env;
 const DRY_RUN = env.DRY_RUN === "1";
+const LOOP_SEC = Number(env.LOOP_MINUTES ?? 0) * 60;
+const ROUND_SEC = 5 * 60; // pause between two rounds
+const LOOK_AHEAD = 8 * 3600; // stay awake if something is due before the next scheduled run may start
 
 function log(...args) {
   console.log(new Date().toISOString(), ...args);
@@ -112,11 +117,12 @@ function overrides() {
 
 // ---------------------------------------------------------------- main
 
-async function main() {
+/** One round of list, report and settle. Returns whether anything is due soon. */
+async function round() {
   const d = loadDeployment();
   if (!d.matchBets) {
     log("Deployment has no MatchBets contract – nothing to do.");
-    return;
+    return false;
   }
   const chain =
     d.chainId === baseSepolia.id
@@ -144,6 +150,17 @@ async function main() {
     log(`${label} ✓ ${hash}`);
   }
 
+  // One failing match or an API outage must not hold up the other matches and the payouts.
+  const errors = [];
+  async function attempt(label, fn) {
+    try {
+      await fn();
+    } catch (e) {
+      errors.push(label);
+      log(`${label} failed: ${e.shortMessage ?? e.message}`);
+    }
+  }
+
   const block = await client.getBlock();
   const now = Number(block.timestamp);
   const [curator, resultDelay, resultTimeout, liveness, count] = await Promise.all([
@@ -164,24 +181,26 @@ async function main() {
   if (haveApi && account && account.address.toLowerCase() !== curator.toLowerCase()) {
     log(`Skipping listing: bot ${account.address} is not the curator ${curator}`);
   } else if (haveApi) {
-    const days = Math.min(Number(env.DAYS_AHEAD ?? 7), 10);
-    const comps = env.COMPETITIONS ?? "BL1,PL,PD,SA,FL1,CL";
-    const { matches: upcoming } = await api(
-      `/matches?competitions=${comps}&dateFrom=${isoDay(now)}&dateTo=${isoDay(now + days * 86400)}`,
-    );
-    for (const m of upcoming) {
-      const kickoff = Math.floor(Date.parse(m.utcDate) / 1000);
-      if (matches.has(BigInt(m.id)) || kickoff < now + LIST_MARGIN) continue;
-      if (m.status !== "SCHEDULED" && m.status !== "TIMED") continue;
-      const home = m.homeTeam?.shortName || m.homeTeam?.name;
-      const away = m.awayTeam?.shortName || m.awayTeam?.name;
-      if (!home || !away) continue; // teams not known yet (e.g. cup draws)
-      await send(`list ${m.id} ${home} – ${away}`, {
-        ...mb,
-        functionName: "addMatch",
-        args: [BigInt(m.id), kickoff, home, away, m.competition?.name ?? ""],
-      });
-    }
+    await attempt("listing", async () => {
+      const days = Math.min(Number(env.DAYS_AHEAD ?? 7), 10);
+      const comps = env.COMPETITIONS ?? "BL1,PL,PD,SA,FL1,CL";
+      const { matches: upcoming } = await api(
+        `/matches?competitions=${comps}&dateFrom=${isoDay(now)}&dateTo=${isoDay(now + days * 86400)}`,
+      );
+      for (const m of upcoming) {
+        const kickoff = Math.floor(Date.parse(m.utcDate) / 1000);
+        if (matches.has(BigInt(m.id)) || kickoff < now + LIST_MARGIN) continue;
+        if (m.status !== "SCHEDULED" && m.status !== "TIMED") continue;
+        const home = m.homeTeam?.shortName || m.homeTeam?.name;
+        const away = m.awayTeam?.shortName || m.awayTeam?.name;
+        if (!home || !away) continue; // teams not known yet (e.g. cup draws)
+        await attempt(`list ${m.id}`, () => send(`list ${m.id} ${home} – ${away}`, {
+          ...mb,
+          functionName: "addMatch",
+          args: [BigInt(m.id), kickoff, home, away, m.competition?.name ?? ""],
+        }));
+      }
+    });
   }
 
   // 2. report results
@@ -200,14 +219,16 @@ async function main() {
   const fromApi = due.filter((id) => !results.has(id));
   if (fromApi.length && haveApi) {
     // The API accepts many ids per call, which keeps us far below the free plan's 10 calls/minute.
-    for (let i = 0; i < fromApi.length; i += 50) {
-      const { matches: found } = await api(`/matches?ids=${fromApi.slice(i, i + 50).join(",")}`);
-      for (const m of found) {
-        const r = resultOf(m, now);
-        if (r) results.set(BigInt(m.id), r);
-        else log(`match ${m.id}: status ${m.status}, no result yet`);
+    await attempt("fetching results", async () => {
+      for (let i = 0; i < fromApi.length; i += 50) {
+        const { matches: found } = await api(`/matches?ids=${fromApi.slice(i, i + 50).join(",")}`);
+        for (const m of found) {
+          const r = resultOf(m, now);
+          if (r) results.set(BigInt(m.id), r);
+          else log(`match ${m.id}: status ${m.status}, no result yet`);
+        }
       }
-    }
+    });
   } else if (fromApi.length) {
     log(`${fromApi.length} matches wait for a result, but FOOTBALL_DATA_TOKEN is not set`);
   }
@@ -234,28 +255,60 @@ async function main() {
   const label = Object.fromEntries(Object.entries(Result).map(([k, v]) => [v, k]));
   for (const [id, r] of results) {
     const m = matches.get(id);
-    await send(`report ${id} ${m.home} – ${m.away}: ${label[r]}`, { ...mb, functionName: "assertResult", args: [id, r] });
+    await attempt(`report ${id}`, () =>
+      send(`report ${id} ${m.home} – ${m.away}: ${label[r]}`, { ...mb, functionName: "assertResult", args: [id, r] }),
+    );
   }
 
   // 3. settle assertions and bets
   for (const id of ids) {
     const m = matches.get(id);
     if (m.assertionId === `0x${"0".repeat(64)}` || now < m.assertedAt + Number(liveness)) continue;
-    await send(`confirm result of ${id}`, { ...mb, functionName: "settleResult", args: [id] });
+    await attempt(`confirm ${id}`, () => send(`confirm result of ${id}`, { ...mb, functionName: "settleResult", args: [id] }));
   }
   const betCount = await client.readContract({ ...mb, functionName: "betCount" });
   for (let id = 1n; id <= betCount; id++) {
-    const bet = await client.readContract({ ...mb, functionName: "getBet", args: [id] });
-    if (bet.status === OPEN) {
-      const kickoff = matches.get(bet.matchId)?.kickoff ?? Infinity;
-      if (now >= kickoff) await send(`refund untaken bet ${id}`, { ...mb, functionName: "cancel", args: [id] });
-      continue;
-    }
-    if (bet.status !== ACTIVE) continue;
-    const payout = await client.readContract({ ...mb, functionName: "payoutOf", args: [id] });
-    if (payout !== 0) await send(`pay out bet ${id}`, { ...mb, functionName: "settle", args: [id] });
+    await attempt(`bet ${id}`, async () => {
+      const bet = await client.readContract({ ...mb, functionName: "getBet", args: [id] });
+      if (bet.status === OPEN) {
+        const kickoff = matches.get(bet.matchId)?.kickoff ?? Infinity;
+        if (now >= kickoff) await send(`refund untaken bet ${id}`, { ...mb, functionName: "cancel", args: [id] });
+        return;
+      }
+      if (bet.status !== ACTIVE) return;
+      const payout = await client.readContract({ ...mb, functionName: "payoutOf", args: [id] });
+      if (payout !== 0) await send(`pay out bet ${id}`, { ...mb, functionName: "settle", args: [id] });
+    });
   }
+
+  if (errors.length) throw new Error(`${errors.length} step(s) failed: ${errors.join(", ")}`);
   log("Done.");
+  return [...matches.values()].some(
+    (m) =>
+      m.result === 0 &&
+      now + LOOK_AHEAD >= m.kickoff + Number(resultDelay) &&
+      now <= m.kickoff + Number(resultTimeout) + Number(liveness),
+  );
+}
+
+async function main() {
+  const end = Date.now() + LOOP_SEC * 1000;
+  for (;;) {
+    let due = true;
+    let failure = null;
+    try {
+      due = await round();
+    } catch (e) {
+      failure = e;
+      log(e.message);
+    }
+    const last = Date.now() + ROUND_SEC * 1000 >= end;
+    // Only the last round decides: an outage in between is retried five minutes later.
+    if (last && failure) throw failure;
+    if (last) return;
+    if (!due) return log("Nothing due soon, going back to sleep.");
+    await new Promise((r) => setTimeout(r, ROUND_SEC * 1000));
+  }
 }
 
 main().catch((e) => {

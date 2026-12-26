@@ -14,6 +14,7 @@ import { useNow } from "@/lib/time";
 import { useT } from "@/i18n/client";
 import { Ask } from "./Ask";
 import { Form } from "./Form";
+import { GameBar, GameCards } from "./GameCards";
 import { Slip, type Draft } from "./Slip";
 import { TopMatches } from "./TopMatches";
 
@@ -21,8 +22,8 @@ const CLOSE_BEFORE_KICKOFF = 60; // seconds; a transaction sent later would like
 const FEATURED_WITHIN = 4 * 86_400;
 const FEATURED = 5;
 
-/** The betting lobby: ask bar, top matches, the two games, all matches with suggested odds, and the slip next to them. */
-export function Lobby({ games }: { games: ReactNode }) {
+/** The betting lobby: ask bar, top matches, all matches with suggested odds, and the slip next to them. The games come last. */
+export function Lobby() {
   const { t, locale, path } = useT();
   const l = t.lobby;
   const now = useNow();
@@ -85,8 +86,6 @@ export function Lobby({ games }: { games: ReactNode }) {
           {featured.length > 0 && <TopMatches matches={featured} model={model} now={now} hold={active !== null} odds={(m) => odds(m, true)} />}
         </Handoff>
 
-        {games}
-
         <section aria-label={l.allMatches}>
           <LeagueFilter leagues={leagues} counts={counts} value={league} onChange={setLeague} />
           <Handoff ready={!loading} skeleton={<ListSkeleton />}>
@@ -142,24 +141,30 @@ export function Lobby({ games }: { games: ReactNode }) {
             </details>
           )}
         </section>
+
+        <GameCards />
       </div>
 
-      <aside className="card slip-scroll sticky top-20 hidden max-h-[calc(100dvh-6rem)] overflow-y-auto p-4 lg:block" aria-label={l.slip.title}>
-        <h2 className="font-display mb-3 text-xl font-extrabold">{l.slip.title}</h2>
-        {slip ?? (
-          <div className="rounded-xl border border-dashed border-line p-5 text-center">
-            <div className="mb-4 flex justify-center gap-2" aria-hidden>
-              {["1", "X", "2"].map((x) => (
-                <span key={x} className="font-display grid h-10 w-10 place-items-center rounded-lg bg-surface-2 text-lg font-extrabold text-muted">
-                  {x}
-                </span>
-              ))}
+      <div className="sticky top-20 hidden max-h-[calc(100dvh-6rem)] flex-col gap-5 lg:flex">
+        <aside className="card slip-scroll min-h-0 overflow-y-auto p-4" aria-label={l.slip.title}>
+          <h2 className="font-display mb-3 text-xl font-extrabold">{l.slip.title}</h2>
+          {slip ?? (
+            <div className="rounded-xl border border-dashed border-line p-5 text-center">
+              <div className="mb-4 flex justify-center gap-2" aria-hidden>
+                {["1", "X", "2"].map((x) => (
+                  <span key={x} className="font-display grid h-10 w-10 place-items-center rounded-lg bg-surface-2 text-lg font-extrabold text-muted">
+                    {x}
+                  </span>
+                ))}
+              </div>
+              <p className="font-bold">{l.slip.emptyTitle}</p>
+              <p className="mt-1 text-sm text-muted">{l.slip.empty}</p>
             </div>
-            <p className="font-bold">{l.slip.emptyTitle}</p>
-            <p className="mt-1 text-sm text-muted">{l.slip.empty}</p>
-          </div>
-        )}
-      </aside>
+          )}
+        </aside>
+        {/* Bets come first: while a slip is open, the games step aside. */}
+        {!active && <GameBar />}
+      </div>
 
       {active && !sheet && (
         <div className="fixed inset-x-3 bottom-[4.75rem] z-30 md:bottom-4 lg:hidden">

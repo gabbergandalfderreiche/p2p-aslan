@@ -11,7 +11,10 @@ name: Results
 
 on:
   schedule:
-    - cron: "*/15 * * * *" # every 15 minutes (GitHub may delay scheduled runs)
+    # GitHub starts these hours late. A run therefore stays awake for up to five hours while matches
+    # are due (LOOP_MINUTES) and checks every five minutes; the next one waits and takes over.
+    # To pause the bot: disable the workflow AND cancel the run in progress.
+    - cron: "*/15 * * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -23,13 +26,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: results
+  group: results-${{ inputs.dry_run && 'dry' || 'live' }}
   cancel-in-progress: false
 
 jobs:
   results:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 330
     steps:
       - uses: actions/checkout@v5
 
@@ -50,4 +53,5 @@ jobs:
           FOOTBALL_DATA_TOKEN: ${{ secrets.FOOTBALL_DATA_TOKEN }}
           DEPLOYMENT: contracts/deployments/84532.json
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '' }}
+          LOOP_MINUTES: ${{ !inputs.dry_run && '300' || '0' }}
         run: node keeper/src/results.mjs

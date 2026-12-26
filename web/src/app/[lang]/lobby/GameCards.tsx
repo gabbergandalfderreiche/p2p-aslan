@@ -7,14 +7,49 @@ import { Magnet } from "@/components/motion/Magnet";
 import { useOnScreen } from "@/lib/useOnScreen";
 import { useT } from "@/i18n/client";
 
-/** The two games. Each card plays a scripted example, wins and losses, so the rules are clear at a glance. */
+/** The two games as a quiet card under the bet slip, for wide screens. */
+export function GameBar() {
+  const { t, path } = useT();
+  const g = t.lobby.games;
+  const games = [
+    { href: path("/lion-den"), words: g.lion, look: "game-lion", img: "/lion-leap.png", w: 450, h: 280, fit: "-right-2 top-2 w-16" },
+    { href: path("/oracle"), words: g.owl, look: "game-owl", img: "/owl-noble.webp", w: 640, h: 586, fit: "left-0.5 top-0.5 w-12" },
+  ];
+  return (
+    <section aria-labelledby="game-bar-title" className="card shrink-0 p-4">
+      <h2 id="game-bar-title" className="text-sm font-bold text-muted">
+        {g.title}
+      </h2>
+      <ul className="-mx-2 mt-1.5 -mb-1.5">
+        {games.map(({ href, words, look, img, w, h, fit }) => (
+          <li key={href}>
+            <Link href={href} className="flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-surface-2">
+              <span className={`${look} relative h-12 w-[3.25rem] shrink-0 overflow-hidden rounded-lg`} aria-hidden>
+                <Image src={img} alt="" width={w} height={h} sizes="64px" className={`absolute h-auto max-w-none ${fit}`} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-bold leading-tight">{words.name}</span>
+                <span className="block text-sm text-muted">{words.kind}</span>
+              </span>
+              <span className="text-muted" aria-hidden>
+                →
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** The two games below the matches, for phones and tablets. Each card plays a scripted example, wins and losses, so the rules are clear at a glance. */
 export function GameCards() {
   const { t, path } = useT();
   const g = t.lobby.games;
   const root = useRef<HTMLElement>(null);
   const visible = useOnScreen(root);
   return (
-    <section ref={root} data-still={!visible || undefined} aria-labelledby="games-title">
+    <section ref={root} data-still={!visible || undefined} aria-labelledby="games-title" className="lg:hidden">
       <h2 id="games-title" className="font-display text-2xl font-extrabold">
         {g.title}
       </h2>

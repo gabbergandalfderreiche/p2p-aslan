@@ -3,10 +3,9 @@ import { AppFrame } from "@/components/AppFrame";
 import { UmaInfo } from "@/components/UmaInfo";
 import { localePath } from "@/i18n";
 import { getDictionary, getLocale } from "@/i18n/server";
-import { GameCards } from "./lobby/GameCards";
 import { Lobby } from "./lobby/Lobby";
 
-/** Home = the betting lobby with the two games. Below it: how it works, and who decides. */
+/** Home = the betting lobby. Below it: how it works, and who decides. */
 export default async function Home() {
   const t = await getDictionary();
   const locale = await getLocale();
@@ -16,7 +15,7 @@ export default async function Home() {
   return (
     <AppFrame lobby>
       <h1 className="sr-only">{h.title}</h1>
-      <Lobby games={<GameCards />} />
+      <Lobby />
 
       <section id="how" className="mt-12">
         <h2 className="font-display text-2xl font-extrabold">{l.howTitle}</h2>
