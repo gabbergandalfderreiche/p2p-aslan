@@ -7,7 +7,7 @@ import { BRAND } from "@/lib/brand";
 import { LOCALES } from "@/i18n";
 import { LocaleProvider } from "@/i18n/client";
 import { getDictionary, getLocale } from "@/i18n/server";
-import { THEME_INIT_SCRIPT } from "@/components/ThemeToggle";
+import { SCROLL_INIT_SCRIPT, THEME_INIT_SCRIPT } from "@/lib/initScripts";
 import "../globals.css";
 
 const body = Barlow({
@@ -55,7 +55,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
       suppressHydrationWarning
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT + ";" + SCROLL_INIT_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col">
         <LocaleProvider locale={locale}>

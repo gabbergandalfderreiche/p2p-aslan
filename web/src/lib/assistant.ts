@@ -30,6 +30,13 @@ const NICKNAMES: [RegExp, string][] = [
   [/\bgladbach\b/g, "mgladbach"],
 ];
 
+// What a football bet beyond 1 / X / 2 can be about.
+const FOOTBALL =
+  /\b(tor|tore?n?|goals?|treffer|schiess\w*|scor\w*|\w*karten?|cards?|elfmeter\w*|penalt\w*|ecken?|corners?|halbzeit|half ?time|meister\w*|champions?|titel|title|liga|league|pokal|cup|finale?|auf\w*steig\w*|absteig\w*|steigt (ab|auf)(?=[ .]*$)|relegat\w*|promot\w*|trainer|coach|tabelle\w*|table|fussball\w*|football|soccer|spieler|player|vorlage\w*|assists?|hattrick|hat trick|abseits|offside|torwart|keeper|goalkeeper|zu null|clean sheet|match)\b/;
+
+/** Bets are about football only, for now. */
+export const isFootball = (input: string) => FOOTBALL.test(plain(input));
+
 /** Where in the text a team is named, and how sure that is (0 = not at all). */
 function mention(text: string, team: string) {
   const name = plain(team).trim();
@@ -42,6 +49,16 @@ function mention(text: string, team: string) {
     if (hit >= 0 && best.score < 2) best = { at: hit, score: 2 };
   }
   return best;
+}
+
+/** The next match of a team named in the text. */
+export function matchIn(input: string, matches: Listed[]): Listed | undefined {
+  let text = ` ${plain(input)} `;
+  for (const [from, to] of NICKNAMES) text = text.replace(from, to);
+  return matches
+    .map((match) => ({ match, score: mention(text, match.home).score + mention(text, match.away).score }))
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score || a.match.kickoff - b.match.kickoff)[0]?.match;
 }
 
 /**

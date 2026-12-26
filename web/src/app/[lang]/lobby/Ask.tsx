@@ -3,64 +3,132 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pill } from "@/components/motion/Pill";
-import { readBet, type Idea, type Listed } from "@/lib/assistant";
+import { isFootball, matchIn, readBet, type Idea, type Listed } from "@/lib/assistant";
 import { byteLength, fmtUsd, MAX_CLAIM_BYTES, parseUsd, TOKEN_SYMBOL } from "@/lib/bets";
 import { fmtQuote, MAX_QUOTE, MIN_QUOTE, Pick, PICKS, PICK_SIGN, takerStakeFor, type PickValue } from "@/lib/matches";
 import { fairQuote, judgeOffer, type Model } from "@/lib/model";
-import { dayFor, deadlines, readOwn, setOwnDraft, type Own } from "@/lib/ownBet";
+import { dayFor, deadlines, endOfDay, readOwn, setOwnDraft, type Own } from "@/lib/ownBet";
 import { fmtDate } from "@/lib/time";
+import { useOnScreen } from "@/lib/useOnScreen";
 import { useT } from "@/i18n/client";
 
 const STAKES = ["5", "10", "25", "50"];
+const SEASON = /meister|champion|titel|title|liga|league|pokal|cup|steig|relegat|promot|saison|season|tabelle|table/i; // not about one match
+const MATCH_MS = 3 * 3_600_000; // a match and its stoppage time are over by then
 const WHEN = ["today", "tomorrow", "weekend", "month", "year"] as const;
 
 /**
  * The bet field: write a sentence, and it becomes a complete bet. What is missing is asked for one
- * question at a time; every answer sits in the sentence and can be tapped to change it. Football gets
- * suggested odds, anything else becomes a cleanly worded bet of its own.
+ * question at a time; every answer sits in the sentence and can be tapped to change it. A match gets
+ * suggested odds; goals, cards or titles become a cleanly worded bet of their own. Football only.
  */
-export function Ask({ matches, model, now, onIdea }: { matches: Listed[]; model: Model; now: number; onIdea: (i: Idea) => void }) {
+export function Ask({ matches, model, now, top, onIdea }: { matches: Listed[]; model: Model; now: number; top?: string; onIdea: (i: Idea) => void }) {
   const { t } = useT();
   const a = t.lobby.ask;
   const [text, setText] = useState("");
+  const input = useRef<HTMLInputElement>(null);
   const idea = readBet(text, matches, model);
-  const own = idea || now === 0 ? null : readOwn(text, now * 1000);
+  const own = idea || now === 0 || !isFootball(text) ? null : readOwn(text, now * 1000);
+  const team = top ?? "Arsenal";
+  const examples = a.examples(team);
+
+  function write(x: string) {
+    setText(x);
+    input.current?.focus({ preventScroll: true });
+  }
 
   return (
-    <div className="card ask relative p-2">
-      <label className="flex items-center gap-3 px-2">
-        <span className="sr-only">{a.label}</span>
+    <section className="ask relative rounded-[20px] p-4 sm:p-5" aria-labelledby="ask-title">
+      <h2 id="ask-title" className="font-display text-2xl font-extrabold leading-tight sm:text-3xl">
+        {a.title}
+      </h2>
+      <p className="mt-1 text-sm text-muted sm:text-base">{a.text}</p>
+
+      <div className="ask-field relative mt-3 flex items-center gap-3 rounded-xl px-3.5">
         <Spark />
-        <input
-          className="h-11 w-full min-w-0 bg-transparent text-base outline-none placeholder:text-muted"
-          placeholder={a.placeholder}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            // Enter goes on to the first question, or to the button when nothing is open.
-            if (e.key !== "Enter") return;
-            e.preventDefault();
-            e.currentTarget.closest(".ask")?.querySelector<HTMLElement>("[data-next]")?.focus();
-          }}
-        />
-      </label>
+        <div className="relative min-w-0 flex-1">
+          <input
+            ref={input}
+            className="peer h-14 w-full bg-transparent text-lg outline-none placeholder:text-transparent focus:placeholder:text-muted"
+            aria-label={a.label}
+            placeholder={a.placeholder}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setText("");
+              // Enter goes on to the first question, or to the button when nothing is open.
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              e.currentTarget.closest(".ask")?.querySelector<HTMLElement>("[data-next]")?.focus();
+            }}
+          />
+          {!text && <Typer key={examples[0]} lines={examples} />}
+        </div>
+        {text && (
+          <button type="button" onClick={() => write("")} aria-label={a.clear} title={a.clear} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted hover:text-ink">
+            <svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+              <path d="M2 2l10 10M12 2L2 12" />
+            </svg>
+          </button>
+        )}
+      </div>
+
       {idea ? (
         <Football key={`${idea.match.id}-${idea.why}`} idea={idea} model={model} onDone={(i) => (onIdea(i), setText(""))} />
       ) : own ? (
-        <OwnBet own={own} now={now * 1000} onDone={() => setText("")} />
+        <OwnBet own={own} match={own.day || SEASON.test(text) ? undefined : matchIn(text, matches)} now={now * 1000} onDone={() => setText("")} />
       ) : (
-        text.trim().length >= 3 && <p className="px-3 py-2.5 text-sm text-muted">{a.none}</p>
+        text.trim().length >= 3 && <p className="px-1 pt-3 text-sm text-muted">{a.none(team)}</p>
       )}
       {!text && (
-        <div className="flex gap-2 overflow-x-auto px-2 pb-1 pt-1 [scrollbar-width:none]">
-          {a.examples.map((x) => (
-            <button key={x} type="button" onClick={() => setText(x)} className="shrink-0 rounded-lg bg-surface-2 px-2.5 py-1.5 text-xs font-semibold text-muted hover:text-ink">
-              {x}
-            </button>
+        <ul className="-mx-4 mt-3 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:px-0 xl:grid-cols-4">
+          {examples.map((x) => (
+            <li key={x} className="w-56 shrink-0 snap-start sm:w-auto">
+              <Example text={x} idea={readBet(x, matches, model)} model={model} ready={matches.length > 0} onClick={() => write(x)} />
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-    </div>
+    </section>
+  );
+}
+
+/** What one writes, and what it turns into right now. */
+function Example({ text, idea, model, ready, onClick }: { text: string; idea: Idea | null; model: Model; ready: boolean; onClick: () => void }) {
+  const { t, locale } = useT();
+  const a = t.lobby.ask;
+  const mt = t.matches;
+  let becomes = a.becomesOwn;
+  if (idea) {
+    const { match, pick } = idea;
+    const name = pick === Pick.Home ? mt.wins(match.home) : pick === Pick.Away ? mt.wins(match.away) : mt.draw;
+    becomes = a.becomes(name, fmtQuote(idea.quote ?? fairQuote(model.probs(match.home, match.away), pick), locale));
+  }
+  return (
+    <button type="button" onClick={onClick} className="ask-example h-full w-full rounded-xl px-3 py-2.5 text-left">
+      <span className="block text-sm font-semibold leading-snug">{a.quoted(text)}</span>
+      <span className="num mt-1 block text-sm leading-snug text-accent-ink">{ready ? `→ ${becomes}` : "\u00a0"}</span>
+    </button>
+  );
+}
+
+/** Types the examples into the empty field. Stands still for people who want less motion. */
+function Typer({ lines }: { lines: string[] }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const visible = useOnScreen(ref);
+  const [at, setAt] = useState({ line: 0, n: lines[0].length });
+  const line = lines[at.line % lines.length];
+  const full = at.n >= line.length;
+  useEffect(() => {
+    if (!visible || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = setTimeout(() => setAt(full ? { line: at.line + 1, n: 0 } : { ...at, n: at.n + 1 }), full ? 2600 : 55);
+    return () => clearTimeout(timer);
+  }, [visible, at, full]);
+  return (
+    <span ref={ref} aria-hidden className="pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-nowrap text-lg text-muted peer-focus:invisible">
+      {line.slice(0, at.n)}
+      <span className="ask-caret" />
+    </span>
   );
 }
 
@@ -161,7 +229,7 @@ function Football({ idea, model, onDone }: { idea: Idea; model: Model; onDone: (
   );
 }
 
-function OwnBet({ own, now, onDone }: { own: Own; now: number; onDone: () => void }) {
+function OwnBet({ own, match, now, onDone }: { own: Own; match?: Listed; now: number; onDone: () => void }) {
   const { t, locale, path } = useT();
   const a = t.lobby.ask;
   const o = a.own;
@@ -171,17 +239,20 @@ function OwnBet({ own, now, onDone }: { own: Own; now: number; onDone: () => voi
   const [staked, setStaked] = useState<string | null>(null);
   const [editing, setEditing] = useState<"when" | "proof" | "stake" | null>(null);
 
-  const day = dayPicked ?? own.day;
+  // A bet on one match is settled that evening and closes at kickoff.
+  const inMatch = dayPicked === null ? match : undefined;
+  const day = dayPicked ?? own.day ?? (inMatch && endOfDay(new Date(inMatch.kickoff * 1000 + MATCH_MS)));
   const stake = staked ?? own.stake;
   const step = editing ?? (!day ? "when" : !proof ? "proof" : !stake ? "stake" : null);
   const date = day && new Date(day).toLocaleDateString(locale === "de" ? "de-CH" : "en-GB", { weekday: "short", day: "numeric", month: "long", year: "numeric" });
   const sentence = `${own.led ? `${o.lead} ${own.claim}` : own.claim}.`;
-  const claim = [sentence, date && o.until(date), proof && o.counts(proof)].filter(Boolean).join(" ");
+  const game = inMatch && `${inMatch.home} – ${inMatch.away}`;
+  const claim = [sentence, game && o.match(game), date && o.until(date), proof && o.counts(proof)].filter(Boolean).join(" ");
   const long = byteLength(claim) > MAX_CLAIM_BYTES;
 
   function done() {
     if (!day) return;
-    setOwnDraft({ claim, stake: stake ?? "10", ...deadlines(day, now) });
+    setOwnDraft({ claim, stake: stake ?? "10", ...deadlines(day, now), ...(inMatch && { joinBy: inMatch.kickoff - 60 }) });
     onDone();
     router.push(path("/app"));
   }
@@ -189,7 +260,7 @@ function OwnBet({ own, now, onDone }: { own: Own; now: number; onDone: () => voi
   const days = WHEN.map((w) => ({ w, d: dayFor(w, now) })).filter((x, i, all) => all.findIndex((y) => y.d === x.d) === i);
 
   return (
-    <Panel step={step} title={o.title}>
+    <Panel step={step} title={o.title} sub={game}>
       <p className="font-display text-2xl font-extrabold leading-snug">{sentence}</p>
       <p className="mt-2 flex flex-wrap gap-2 font-bold">
         <Token on={step === "when"} open={!day} onClick={() => setEditing("when")}>
@@ -280,7 +351,7 @@ function Panel({ title, sub, step, children }: { title: string; sub?: string; st
     if (document.activeElement === document.body) ref.current?.querySelector<HTMLElement>("[data-next]")?.focus({ preventScroll: true });
   }, [step]);
   return (
-    <section ref={ref} className="ask-panel mt-1 rounded-xl bg-surface-2 p-4" aria-label={title}>
+    <section ref={ref} className="ask-panel mt-3 rounded-xl bg-surface-2 p-4" aria-label={title}>
       <p className="mb-1 text-sm">
         <b className="text-accent-ink">{title}</b>
         {sub && <span className="num text-muted"> · {sub}</span>}
@@ -335,7 +406,7 @@ function Token({ on, open, onClick, children }: { on: boolean; open: boolean; on
 
 function Spark() {
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="var(--accent)" className="shrink-0" aria-hidden>
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="var(--accent)" className="shrink-0" aria-hidden>
       <path d="M11 2l2.2 6.8L20 11l-6.8 2.2L11 20l-2.2-6.8L2 11l6.8-2.2z" />
       <path d="M19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9z" fill="var(--rival)" />
     </svg>

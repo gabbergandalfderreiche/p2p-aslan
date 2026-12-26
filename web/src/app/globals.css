@@ -710,7 +710,34 @@ body::before {
 .ask input {
   outline: none;
 }
-.ask:focus-within {
+/* The bet field is the way in: the only panel on the page with a gold frame. */
+.ask {
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(120deg, color-mix(in srgb, var(--accent) 16%, var(--surface)), var(--surface) 45%, color-mix(in srgb, var(--rival) 12%, var(--surface))) padding-box,
+    linear-gradient(120deg, var(--accent), color-mix(in srgb, var(--accent) 25%, var(--line)) 45%, var(--rival)) border-box;
+  box-shadow: 0 10px 44px -14px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.ask-field {
+  border: 1.5px solid color-mix(in srgb, var(--accent) 60%, var(--line));
+  background: var(--bg);
+}
+.ask-field:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.ask-caret {
+  width: 2px;
+  height: 1.3em;
+  margin-left: 2px;
+  background: var(--accent);
+}
+.ask-example {
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface-2) 75%, transparent);
+  transition: border-color 0.15s ease;
+}
+.ask-example:hover {
   border-color: var(--accent);
 }
 .slip-scroll {

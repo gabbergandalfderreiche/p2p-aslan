@@ -2,11 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { useT } from "@/i18n/client";
-
-export const THEME_KEY = "p2pbet-theme";
-
-/** Runs before first paint (see layout) so a saved choice never flashes the other theme. */
-export const THEME_INIT_SCRIPT = `try{var t=localStorage.getItem("${THEME_KEY}");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
+import { THEME_KEY } from "@/lib/initScripts";
 
 type Theme = "light" | "dark";
 

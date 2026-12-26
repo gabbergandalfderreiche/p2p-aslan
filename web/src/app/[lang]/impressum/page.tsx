@@ -72,6 +72,10 @@ export default async function Impressum() {
 
           <h2>Copyright</h2>
           <p>The source code of the smart contracts and the website is licensed under the MIT license.</p>
+          <p>
+            Club names and crests belong to the respective clubs and are shown only to identify the teams. {BRAND.name}{" "}
+            is not connected to any club or league.
+          </p>
         </>
       ) : (
         <>
@@ -92,6 +96,10 @@ export default async function Impressum() {
 
           <h2>Urheberrecht</h2>
           <p>Der Quellcode der Smart Contracts und der Website steht unter der MIT-Lizenz.</p>
+          <p>
+            Vereinsnamen und Wappen gehören den jeweiligen Clubs und dienen nur dazu, die Teams zu erkennen. {BRAND.name}{" "}
+            steht mit keinem Club und keiner Liga in Verbindung.
+          </p>
         </>
       )}
     </LegalPage>

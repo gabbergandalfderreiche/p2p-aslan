@@ -1,11 +1,13 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Address } from "viem";
 import { fmtUsd, short, TOKEN_SYMBOL } from "@/lib/bets";
 import { addressUrl } from "@/lib/network";
 import { fmtDate } from "@/lib/time";
 import { brightness, clubColours, clubPattern } from "@/lib/clubColours";
+import { crestUrl } from "@/lib/crests";
 import { useT } from "@/i18n/client";
 
 // Shield outline in a 100×120 box.
@@ -18,8 +20,22 @@ function initials(name: string) {
   return (words[0][0] + words[words.length - 1][0]).toUpperCase();
 }
 
-/** A shield in the club's colours with the team's initials; never the real crest. */
+/** The club's crest on a white disc, so dark crests stay visible. Without one: a drawn shield. */
 export function TeamBadge({ name, size = 64 }: { name: string; size?: number }) {
+  const url = crestUrl(name);
+  const [broken, setBroken] = useState<string | null>(null);
+  if (!url || broken === url) return <Shield name={name} size={size} />;
+  const disc = Math.round(size * 1.2);
+  const inner = Math.round(disc * 0.76);
+  return (
+    <span className="grid shrink-0 place-items-center rounded-full bg-white shadow-[0_2px_8px_rgba(0,0,0,0.35)]" style={{ width: disc, height: disc }}>
+      <Image src={url} alt="" width={inner} height={inner} className="object-contain" style={{ width: inner, height: inner }} onError={() => setBroken(url)} />
+    </span>
+  );
+}
+
+/** A shield in the club's colours with the team's initials. */
+function Shield({ name, size }: { name: string; size: number }) {
   const id = `crest${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const [main, accent] = clubColours(name);
   const light = brightness(main) > 0.6;

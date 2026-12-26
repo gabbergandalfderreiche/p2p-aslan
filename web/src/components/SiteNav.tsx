@@ -19,6 +19,9 @@ const ICONS = {
   oracle: icon(<path d="M12 6c-2-1.7-5-2-9-2v14c4 0 7 .3 9 2 2-1.7 5-2 9-2V4c-4 0-7 .3-9 2zM12 6v14" />),
 };
 
+/** Already on this page: go back up, like a tab in an app. */
+const toTop = () => window.scrollTo({ top: 0 });
+
 function useItems() {
   const { t, path } = useT();
   const pathname = usePathname() ?? "";
@@ -42,6 +45,7 @@ export function TopNav() {
         <Link
           key={x.href}
           href={x.href}
+          onClick={x.active ? toTop : undefined}
           aria-current={x.active ? "page" : undefined}
           className={`relative isolate whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold ${x.active ? "text-ink" : "text-muted hover:text-ink"}`}
         >
@@ -62,6 +66,7 @@ export function BottomNav() {
         <Link
           key={x.href}
           href={x.href}
+          onClick={x.active ? toTop : undefined}
           aria-current={x.active ? "page" : undefined}
           className={`relative isolate flex min-w-0 flex-col items-center gap-1 px-0.5 py-2 text-[11px] font-semibold ${x.active ? "text-accent-ink" : "text-muted"}`}
         >

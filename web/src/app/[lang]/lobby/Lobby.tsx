@@ -80,7 +80,7 @@ export function Lobby() {
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
       <div className="min-w-0 space-y-5">
-        <Ask matches={upcoming} model={model} now={now} onIdea={onIdea} />
+        <Ask matches={upcoming} model={model} now={now} top={featured[0]?.home} onIdea={onIdea} />
 
         <Handoff ready={!loading} skeleton={<div className="skeleton h-[23.5rem] sm:h-[27rem]" />}>
           {featured.length > 0 && <TopMatches matches={featured} model={model} now={now} hold={active !== null} odds={(m) => odds(m, true)} />}
@@ -105,7 +105,7 @@ export function Lobby() {
                           <div className="min-w-0 flex-1 space-y-1">
                             {[m.home, m.away].map((team) => (
                               <div key={team} className="flex items-center gap-2">
-                                <TeamBadge name={team} size={17} />
+                                <TeamBadge name={team} size={20} />
                                 <span className="truncate font-semibold">{team}</span>
                                 <Form team={team} model={model} className="ml-auto" />
                               </div>

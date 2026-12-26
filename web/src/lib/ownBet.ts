@@ -13,7 +13,7 @@ const MONTHS = [/\bjan(uary?|uar)?\b/, /\bfeb(ruary?|ruar)?\b/, /\b(marz|march)\
 // Words people argue about afterwards.
 const VAGUE = /(?<![\p{L}])(viele?|wenige?|gute?s?|schlecht|bald|schnell|langsam|sp[äa]t|fr[üu]h|oft|selten|gross|klein|teuer|billig|sch[öo]n|besser|schlechter|ziemlich|lange|many|much|few|good|bad|soon|fast|slow|late|early|often|rarely|big|small|expensive|cheap|better|worse)(?![\p{L}])/iu;
 
-const endOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59).getTime();
+export const endOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59).getTime();
 
 /** End of the quick-pick days offered as answers. */
 export function dayFor(when: "today" | "tomorrow" | "weekend" | "month" | "year", now: number) {

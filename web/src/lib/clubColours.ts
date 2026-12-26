@@ -227,7 +227,7 @@ const PATTERNS: Record<Pattern, string[]> = {
 type Pattern = "stripes" | "halves" | "hoops";
 
 /** "FC Basel 1893", "Basel" and "FC Basel" are the same club. */
-const key = (name: string) => {
+export const clubKey = (name: string) => {
   const words = name
     .toLowerCase()
     .replace(/ß/g, "ss")
@@ -240,13 +240,13 @@ const key = (name: string) => {
   const core = words.filter((w) => !/^(fc|afc|sc|cf|ac|fk|sk|bsc|ss|ssc|sv|vfb|vfl|tsg|rc|as|us|cd|ud|\d+)$/.test(w));
   return (core.length ? core : words).join(" ");
 };
-const BY_KEY = new Map(Object.entries(CLUBS).map(([name, c]) => [key(name), c]));
-const PATTERN_BY_KEY = new Map((Object.keys(PATTERNS) as Pattern[]).flatMap((p) => PATTERNS[p].map((name) => [key(name), p] as const)));
+const BY_KEY = new Map(Object.entries(CLUBS).map(([name, c]) => [clubKey(name), c]));
+const PATTERN_BY_KEY = new Map((Object.keys(PATTERNS) as Pattern[]).flatMap((p) => PATTERNS[p].map((name) => [clubKey(name), p] as const)));
 
 const UNKNOWN: [string, string] = ["#5a5468", "#d9d3e6"];
 
-export const clubColours = (name: string): [string, string] => BY_KEY.get(key(name)) ?? UNKNOWN;
-export const clubPattern = (name: string) => PATTERN_BY_KEY.get(key(name));
+export const clubColours = (name: string): [string, string] => BY_KEY.get(clubKey(name)) ?? UNKNOWN;
+export const clubPattern = (name: string) => PATTERN_BY_KEY.get(clubKey(name));
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 

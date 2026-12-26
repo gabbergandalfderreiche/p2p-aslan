@@ -115,8 +115,8 @@ export function TopMatches({
               className="top-tab flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5"
             >
               {m.id === match.id && <Pill className="inset-0 rounded-lg bg-white/20" />}
-              <TeamBadge name={m.home} size={15} />
-              <TeamBadge name={m.away} size={15} />
+              <TeamBadge name={m.home} size={16} />
+              <TeamBadge name={m.away} size={16} />
             </button>
           ))}
           <button
@@ -144,7 +144,7 @@ function vars(m: Listed) {
 function Side({ name, model, className }: { name: string; model: Model; className: string }) {
   return (
     <div className={`flex min-w-0 flex-col items-center gap-2 text-center ${className}`}>
-      <TeamBadge name={name} size={76} />
+      <TeamBadge name={name} size={84} />
       <span className="font-display text-2xl font-extrabold uppercase leading-none [text-shadow:0_2px_14px_rgba(0,0,0,0.7)] sm:text-4xl">{name}</span>
       <Form team={name} model={model} />
     </div>
