@@ -18,7 +18,10 @@ export function GameBar() {
   return (
     <section aria-labelledby="game-bar-title" className="card shrink-0 p-4">
       <h2 id="game-bar-title" className="text-sm font-bold text-muted">
-        {g.title}
+        <Link href={path("/casino")} className="hover:text-ink">
+          {g.title}
+        </Link>
+        <span className="font-normal"> · {g.note}</span>
       </h2>
       <ul className="-mx-2 mt-1.5 -mb-1.5">
         {games.map(({ href, words, look, img, w, h, fit }) => (
@@ -42,17 +45,18 @@ export function GameBar() {
   );
 }
 
-/** The two games below the matches, for phones and tablets. Each card plays a scripted example, wins and losses, so the rules are clear at a glance. */
-export function GameCards() {
+/** The two games: below the matches on phones and tablets, and as the casino page. Each card plays a scripted example, wins and losses, so the rules are clear at a glance. */
+export function GameCards({ page = false }: { page?: boolean }) {
   const { t, path } = useT();
   const g = t.lobby.games;
   const root = useRef<HTMLElement>(null);
+  const Title = page ? "h1" : "h2";
   const visible = useOnScreen(root);
   return (
-    <section ref={root} data-still={!visible || undefined} aria-labelledby="games-title" className="lg:hidden">
-      <h2 id="games-title" className="font-display text-2xl font-extrabold">
+    <section ref={root} data-still={!visible || undefined} aria-labelledby="games-title" className={page ? "mx-auto max-w-4xl" : "lg:hidden"}>
+      <Title id="games-title" className={`font-display font-extrabold ${page ? "text-4xl sm:text-5xl" : "text-2xl"}`}>
         {g.title}
-      </h2>
+      </Title>
       <p className="text-sm text-muted">{g.text}</p>
       <div className="-mx-3 mt-3 flex snap-x snap-mandatory gap-4 overflow-x-auto px-3 pb-2 pt-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0">
         <Card href={path("/lion-den")} look="game-lion" words={g.lion} demo={<LionDemo />} />

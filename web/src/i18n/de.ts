@@ -31,7 +31,7 @@ export const de = {
   },
 
   lobby: {
-    nav: { bets: "Wetten", open: "Offene", openLong: "Offene Wetten", mine: "Mein Konto", games: "Spiele", leagues: "Ligen", main: "Hauptmenü" },
+    nav: { bets: "Wetten", open: "Offene", openLong: "Offene Wetten", mine: "Mein Konto", games: "Casino", leagues: "Ligen", main: "Hauptmenü" },
     allMatches: "Alle Spiele",
     featured: "Topspiel",
     topList: "Topspiele",
@@ -179,8 +179,9 @@ export const de = {
     modelRate: (hit: string, home: string) => `Bisher traf der wahrscheinlichste Ausgang in ${hit} % der Spiele zu. Immer auf das Heimteam tippen ergibt ${home} %.`,
     modelWarn: "Eine Schätzhilfe, keine Garantie.",
     games: {
-      title: "Für zwischendurch",
-      text: "Zwei schnelle Spiele. Eine Runde dauert nur Sekunden.",
+      title: "Casino",
+      note: "gegen das Haus, nur Spielgeld",
+      text: "Zwei Spiele gegen das Haus, unabhängig vom Fussball. Nur Spielgeld.",
       facts: ["ab 0.10 tUSD Spielgeld", "bis 500 tUSD Gewinn"],
       example: "Beispiel",
       lion: {
@@ -559,6 +560,7 @@ export const de = {
       "Vor jeder Runde zeigt der Server einen Fingerabdruck (Hash) des Zufallswerts. Nach dem Crash wird der Zufallswert selbst gezeigt – dein Browser rechnet nach, dass er passt und den gleichen Crash-Punkt ergibt.",
       "Etwa 1 % der Runden enden sofort bei 1.00x, das ist der Vorteil des Hauses. Sonst gilt: Die Chance, x zu erreichen, ist ungefähr 99 % ÷ x.",
       "Gespielt wird mit deinem Spielkonto auf unserem Server. Einzahlen und Auszahlen laufen über die Blockchain. Gewinn pro Runde höchstens 500 tUSD.",
+      "Der Crash kommt vom Server und braucht einen Moment bis zu dir. Darum läuft das Bild einen Hauch verzögert, damit es genau auf der Crash-Zahl stehen bleibt. Steigst du aus, zählt der Server: Du bekommst nie weniger, als auf dem Knopf stand. Ganz knapp vor dem Crash kann es aber schon zu spät sein.",
       "Nur Spielgeld (tUSD) ohne Wert. Mit echtem Geld wäre das ein Casinospiel gegen das Haus mit verwahrten Guthaben und bräuchte in der Schweiz eine Spielbanken-Konzession.",
     ],
     round: "Runde",

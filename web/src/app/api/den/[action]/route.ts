@@ -1,6 +1,6 @@
 import { getAddress, isAddress, isHex, recoverMessageAddress, type Address } from "viem";
 import { parseSiweMessage } from "viem/siwe";
-import { account, cashOut, consumeNonce, deposit, DenError, houseAddress, issueNonce, placeBet, pot, publicClient, state, withdraw } from "@/lib/den/game";
+import { account, cashOut, consumeNonce, deposit, DenError, houseAddress, issueNonce, placeBet, pot, publicClient, state, waitForCrash, withdraw } from "@/lib/den/game";
 import { endSession, newNonce, sessionAddress, startSession } from "@/lib/den/session";
 import { LOGIN_MAX_AGE_MS } from "@/lib/den/shared";
 import { persistent } from "@/lib/den/store";
@@ -27,12 +27,14 @@ async function player(): Promise<Address> {
   return a;
 }
 
-export async function GET(_request: Request, { params }: { params: Promise<{ action: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ action: string }> }) {
   const { action } = await params;
   try {
     switch (action) {
       case "state":
         return json(await state());
+      case "crash":
+        return json(await waitForCrash(Number(new URL(request.url).searchParams.get("round"))));
       case "nonce": {
         const nonce = newNonce();
         await issueNonce(nonce);

@@ -33,7 +33,7 @@ export const en: Dictionary = {
   },
 
   lobby: {
-    nav: { bets: "Bets", open: "Open", openLong: "Open bets", mine: "My account", games: "Games", leagues: "Leagues", main: "Main menu" },
+    nav: { bets: "Bets", open: "Open", openLong: "Open bets", mine: "My account", games: "Casino", leagues: "Leagues", main: "Main menu" },
     allMatches: "All matches",
     featured: "Top match",
     topList: "Top matches",
@@ -180,8 +180,9 @@ export const en: Dictionary = {
     modelRate: (hit: string, home: string) => `So far the likeliest outcome came true in ${hit}% of matches. Always picking the home team gives ${home}%.`,
     modelWarn: "An estimate, not a guarantee.",
     games: {
-      title: "Quick games",
-      text: "Two fast games. A round takes just seconds.",
+      title: "Casino",
+      note: "against the house, play money",
+      text: "Two games against the house, separate from football. Play money only.",
       facts: ["from 0.10 tUSD play money", "win up to 500 tUSD"],
       example: "Example",
       lion: {
@@ -559,6 +560,7 @@ export const en: Dictionary = {
       "Before each round the server shows a fingerprint (hash) of the random value. After the crash it shows the value itself – your browser checks that it matches and gives the same crash point.",
       "About 1 % of rounds end right away at 1.00x, that is the house edge. Otherwise the chance to reach x is about 99 % ÷ x.",
       "You play with your game account on our server. Deposits and withdrawals go over the blockchain. Profit per round at most 500 tUSD.",
+      "The crash comes from the server and takes a moment to reach you. So the picture runs a touch behind, to stop exactly on the crash number. When you get out, the server counts: you never get less than the button said. Right before the crash it can already be too late, though.",
       "Play money (tUSD) with no value only. With real money this would be a house-banked casino game holding customer balances and need a casino licence in Switzerland.",
     ],
     round: "Round",

@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useConnection, useSignMessage } from "wagmi";
 import { createSiweMessage } from "viem/siwe";
-import { LOGIN_STATEMENT, type DenState } from "@/lib/den/shared";
+import { BETTING_MS, LOGIN_STATEMENT, timeline, type CrashNotice, type DenState } from "@/lib/den/shared";
 import { activeChain } from "@/lib/network";
 import { ensureChain } from "@/lib/wagmi";
+import { ClockTuner, type Clock } from "./live";
 
 export type Account = {
   address: string | null;
@@ -118,41 +119,97 @@ export function useDenAccount() {
   return { address, me, setMe, loggedIn, login, refreshMe, signing, autoError };
 }
 
-/** Live round state (polled), the player's game account and the actions on it. */
+const START: Clock = { offset: 0, delay: 0 };
+
+/** Live round state, the player's game account and the actions on it. */
 export function useDen() {
   const account = useDenAccount();
   const { me, loggedIn, login, refreshMe } = account;
   const [game, setGame] = useState<DenState | null>(null);
-  const [offset, setOffset] = useState(0); // server clock minus local clock
-  const lastRound = useRef(0);
+  const [clock, setClock] = useState<Clock>(START);
+  const tuner = useRef(new ClockTuner());
+  const pollNow = useRef<() => void>(() => {});
+  const round = game?.round ?? 0;
+  const startAt = game?.startAt ?? 0;
 
+  // Bets, countdown and history come from a slow poll. It rests while the tab is hidden.
   useEffect(() => {
     let stop = false;
+    let run = 0; // a newer poll makes the answer of an older one worthless
+    let last = 0;
     let timer: ReturnType<typeof setTimeout>;
     const poll = async () => {
+      clearTimeout(timer);
+      if (stop || document.hidden) return;
+      const mine = ++run;
+      let wait = 2000;
       try {
         const sent = Date.now();
         const s = await denApi<DenState>("state");
         const received = Date.now();
-        setOffset(s.serverNow - (sent + received) / 2);
-        setGame(s);
-        // A new round started: the previous one is settled, so balances and history changed.
-        if (s.round !== lastRound.current) {
-          lastRound.current = s.round;
+        if (stop || mine !== run) return;
+        tuner.current.answer(sent, received, s);
+        if (s.round !== last) {
+          // A new round started: the previous one is settled, so balances and history changed. Only
+          // now may the clock be corrected, in mid-flight the number would jump.
+          last = s.round;
+          setClock(tuner.current.read());
           void refreshMe();
         }
-        timer = setTimeout(poll, s.phase === "flying" ? 400 : 1000);
+        // The crash notice can overtake a poll that left before the crash.
+        setGame((g) => (g && g.round === s.round && g.crash !== null && s.crash === null ? { ...s, phase: "crashed", crash: g.crash, seed: g.seed } : s));
+        wait = s.phase === "flying" ? 1200 : 1000;
+        if (s.crash !== null) wait = Math.min(wait, Math.max(0, s.startAt + timeline(s.crash).end - s.serverSent) + 30);
       } catch {
-        timer = setTimeout(poll, 2000);
+        if (stop || mine !== run) return;
       }
-      if (stop) clearTimeout(timer);
+      timer = setTimeout(poll, wait);
     };
+    const onVisible = () => {
+      if (document.hidden) return;
+      setGame(null); // what we knew is out of date
+      last = 0;
+      void poll();
+    };
+    pollNow.current = () => void poll();
     void poll();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      stop = true;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [refreshMe]);
+
+  // One request per round stays open until the lion falls; the server answers in that very moment.
+  useEffect(() => {
+    if (!round) return;
+    let stop = false;
+    const { offset } = tuner.current.read();
+    const ask = async () => {
+      while (!stop && !document.hidden) {
+        const asked = Date.now() + offset;
+        try {
+          const n = await denApi<CrashNotice>(`crash?round=${round}`);
+          if (stop || n.round !== round) return;
+          const { crash, seed } = n;
+          if (crash === null) continue;
+          const crashAt = startAt + timeline(crash).crashAt;
+          if (asked < crashAt - 500) tuner.current.notice(Date.now() + offset - crashAt);
+          setGame((g) => (g?.round === round ? { ...g, phase: "crashed", crash, seed } : g));
+          timer = setTimeout(() => pollNow.current(), Math.max(0, startAt + timeline(crash).end - (Date.now() + offset)) + 30);
+          return;
+        } catch {
+          await new Promise((r) => setTimeout(r, 500));
+        }
+      }
+    };
+    let timer = setTimeout(() => void ask(), Math.max(0, startAt + BETTING_MS - 1000 - (Date.now() + offset)));
     return () => {
       stop = true;
       clearTimeout(timer);
     };
-  }, [refreshMe]);
+  }, [round, startAt]);
 
   const act = async <T,>(path: string, body: unknown) => {
     const res = await denApi<T>(path, body);
@@ -163,13 +220,22 @@ export function useDen() {
   return {
     account,
     game,
-    offset,
+    clock,
     me,
     loggedIn,
     login,
     refreshMe,
-    bet: (stake: number, auto: number | null) => act<{ round: number }>("bet", { stake, auto }),
-    cashOut: () => act<{ at: number; payout: number }>("cashout", {}),
+    bet: async (stake: number, auto: number | null) => {
+      const res = await act<{ round: number }>("bet", { stake, auto });
+      pollNow.current();
+      return res;
+    },
+    cashOut: async () => {
+      const res = await act<{ at: number; payout: number }>("cashout", {});
+      const mine = account.address?.toLowerCase();
+      setGame((g) => g && { ...g, bets: g.bets.map((b) => (b.player.toLowerCase() === mine ? { ...b, cashout: res.at } : b)) });
+      return res;
+    },
     deposit: (hash: string) => act<{ balance: number }>("deposit", { hash }),
     withdraw: (amount: number) => act<{ hash: string }>("withdraw", { amount }),
     logout: () => act("logout", {}),

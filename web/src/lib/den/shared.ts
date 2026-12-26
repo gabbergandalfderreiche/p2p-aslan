@@ -41,7 +41,9 @@ export type Phase = "betting" | "flying" | "crashed";
 export type PublicBet = { player: string; stake: number; auto: number | null; cashout: number | null };
 
 export type DenState = {
+  /** Server clock when the request came in and when the answer left, so the browser can line its clock up. */
   serverNow: number;
+  serverSent: number;
   round: number;
   startAt: number;
   phase: Phase;
@@ -53,6 +55,10 @@ export type DenState = {
   bets: PublicBet[];
   history: { round: number; crash: number }[];
 };
+
+/** Answer to the held crash request: `crash` stays null when the round is over or still climbing after CRASH_HOLD_MS. */
+export type CrashNotice = { round: number; crash: number | null; seed: string | null };
+export const CRASH_HOLD_MS = 25_000;
 
 /**
  * Sign-In with Ethereum (EIP-4361) message for the game account shared by Löwensprung and the

@@ -5,11 +5,12 @@ import Link from "next/link";
 import { useConnection } from "wagmi";
 import { useConnectModal } from "@/components/ConnectModal";
 import { fmtUsd, parseUsd, short, TOKEN_SYMBOL } from "@/lib/bets";
-import { crashFromSeed, MAX_AUTO, MAX_STAKE, MIN_STAKE } from "@/lib/den/shared";
+import { crashFromSeed, MAX_AUTO, MAX_STAKE, MIN_STAKE, type PublicBet } from "@/lib/den/shared";
 import { txUrl } from "@/lib/network";
 import { errorText as walletErrorText } from "@/lib/useSend";
 import { useT } from "@/i18n/client";
-import { LiveGraph, liveOf } from "./LiveGraph";
+import { LiveGraph } from "./LiveGraph";
+import { liveOf } from "./live";
 import { GameAccount } from "./GameAccount";
 import { useDen, useFrameClock } from "./useDen";
 
@@ -25,7 +26,7 @@ export function LionDen() {
   const { open } = useConnectModal();
   const den = useDen();
   const now = useFrameClock();
-  const live = liveOf(den.game, now, den.offset);
+  const live = liveOf(den.game, now, den.clock);
 
   const [stake, setStake] = useState("5");
   const [autoOn, setAutoOn] = useState(false);
@@ -74,7 +75,7 @@ export function LionDen() {
   // Make a loss as obvious as a win: when the lion roars while we are still in, say so.
   const roundId = den.game?.round ?? 0;
   useEffect(() => {
-    if (live.phase !== "crashed" || !myBet || myBet.cashout !== null || lostStake?.round === roundId) return;
+    if (live.phase !== "crashed" || !myBet || (myBet.cashout !== null && myBet.cashout <= live.multiplier) || lostStake?.round === roundId) return;
     const text = fmtUsd(BigInt(myBet.stake));
     const id = setTimeout(() => {
       setLostStake({ round: roundId, text });
@@ -98,7 +99,9 @@ export function LionDen() {
   const balance = den.me?.balance ?? 0;
   const stats = den.me?.stats;
   const net = stats ? stats.won - stats.wagered : 0;
-  const cashedAt = myBet?.cashout ?? null;
+  // An automatic cash-out shows up in the moment the number on screen passes it.
+  const shownCashout = (b: PublicBet) => (b.auto && (b.cashout === null || b.cashout === b.auto) ? (b.auto <= live.multiplier ? b.auto : null) : b.cashout);
+  const cashedAt = myBet ? shownCashout(myBet) : null;
   const payoutNow = myBet ? Math.floor((myBet.stake * live.multiplier) / 100) : 0;
 
   let action;
@@ -170,7 +173,7 @@ export function LionDen() {
       <section className="den-panel flex flex-col p-3 sm:p-5">
         <LiveGraph
           game={den.game}
-          offset={den.offset}
+          clock={den.clock}
           cashedAt={cashedAt}
           lostStake={lostStake?.round === roundId ? lostStake.text : null}
           lastCrash={den.game?.history[0]?.crash ?? null}
@@ -282,15 +285,16 @@ export function LionDen() {
           <ul className="mt-3 divide-y divide-line text-sm">
             {(den.game?.bets ?? []).length === 0 && <li className="py-2 text-muted">{g.noPlayers}</li>}
             {(den.game?.bets ?? []).map((b) => {
-              const lost = live.phase === "crashed" && b.cashout === null;
+              const cashout = shownCashout(b);
+              const lost = live.phase === "crashed" && cashout === null;
               const mine = b.player.toLowerCase() === me;
               return (
                 <li key={b.player} className="num flex items-center justify-between gap-3 py-2">
                   <span className={mine ? "font-bold text-accent-ink" : ""}>{mine ? t.bet.you : short(b.player)}</span>
                   <span>{fmtUsd(BigInt(b.stake))}</span>
-                  <span className={b.cashout ? "font-bold text-good" : lost ? "text-accent-2" : "text-muted"}>
-                    {b.cashout
-                      ? `${x(b.cashout)}x · +${fmtUsd(BigInt(Math.floor((b.stake * b.cashout) / 100) - b.stake))}`
+                  <span className={cashout ? "font-bold text-good" : lost ? "text-accent-2" : "text-muted"}>
+                    {cashout
+                      ? `${x(cashout)}x · +${fmtUsd(BigInt(Math.floor((b.stake * cashout) / 100) - b.stake))}`
                       : lost
                         ? g.lost
                         : b.auto

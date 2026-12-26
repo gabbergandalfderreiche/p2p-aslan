@@ -5,6 +5,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { baseSepolia } from "viem/chains";
 import { deployments } from "@/generated/contracts";
 import {
+  CRASH_HOLD_MS,
   crashFromSeed,
   MAX_AUTO,
   MAX_PROFIT,
@@ -12,6 +13,7 @@ import {
   MIN_STAKE,
   multiplierAt,
   timeline,
+  type CrashNotice,
   type DenState,
   type PublicBet,
 } from "./shared";
@@ -129,8 +131,11 @@ function phaseOf(round: Round, now: number) {
 export async function state(now = Date.now()): Promise<DenState> {
   const round = await currentRound(now);
   const { crash, phase, into, t } = phaseOf(round, now);
-  const bets = await store.hgetall<StoredBet>(K.bets(round.id));
-  const cash = await store.hgetall<number>(K.cash(round.id));
+  const [bets, cash, history] = await Promise.all([
+    store.hgetall<StoredBet>(K.bets(round.id)),
+    store.hgetall<number>(K.cash(round.id)),
+    store.lrange<{ round: number; crash: number }>(K.history, 20),
+  ]);
   const current = phase === "flying" ? multiplierAt(into - t.flightStart) : phase === "crashed" ? crash : 100;
   const seed = seedOf(round.id);
   const list: PublicBet[] = Object.entries(bets).map(([player, b]) => {
@@ -147,8 +152,25 @@ export async function state(now = Date.now()): Promise<DenState> {
     crash: phase === "crashed" ? crash : null,
     seed: phase === "crashed" ? seed : null,
     bets: list,
-    history: await store.lrange<{ round: number; crash: number }>(K.history, 20),
+    history,
+    serverSent: Date.now(),
   };
+}
+
+/**
+ * Answers in the moment round `id` crashes, so every screen stops on the crash number instead of
+ * finding out at its next poll. Never answers early, and says nothing about a round still climbing.
+ */
+export async function waitForCrash(id: number): Promise<CrashNotice> {
+  const start = Date.now();
+  const round = await currentRound(start);
+  if (round.id !== id) return { round: round.id, crash: null, seed: null };
+  const crash = crashOf(id);
+  const crashAt = round.startAt + timeline(crash).crashAt;
+  const until = Math.min(crashAt, start + CRASH_HOLD_MS);
+  // In short naps: one long timer can fire well after its time, and every late moment lets the number overshoot.
+  for (let left = until - Date.now(); left > 0; left = until - Date.now()) await new Promise((r) => setTimeout(r, Math.min(left, 500)));
+  return Date.now() < crashAt ? { round: id, crash: null, seed: null } : { round: id, crash, seed: seedOf(id) };
 }
 
 export class DenError extends Error {}
